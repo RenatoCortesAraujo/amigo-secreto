@@ -3,6 +3,7 @@
 import { createAuthClient } from "better-auth/react";
 import type {
   CaixaResponse,
+  EnvelopeResponse,
   ListaEventosResponse,
   Painel,
   Pessoa,
@@ -152,7 +153,21 @@ export async function carregarCaixa(id: string): Promise<CaixaResponse> {
   return parseResponse<CaixaResponse>(res);
 }
 
-export async function revelarResultado(token: string): Promise<RevelarResponse> {
+export async function consultarEnvelope(
+  token: string,
+): Promise<EnvelopeResponse> {
+  const res = await fetch("/api/revelar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, envelope: true }),
+    cache: "no-store",
+  });
+  return parseResponse<EnvelopeResponse>(res);
+}
+
+export async function revelarResultado(
+  token: string,
+): Promise<RevelarResponse> {
   const res = await fetch("/api/revelar", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

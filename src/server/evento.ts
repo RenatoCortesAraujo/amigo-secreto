@@ -12,6 +12,7 @@ type Pessoa = {
   email: string;
   participa: boolean;
   responsavelId?: string;
+  contatoId?: string;
   nucleoBloqueado?: string;
   crianca?: boolean;
   semEmailProprio?: boolean;
@@ -76,13 +77,13 @@ export async function operar(dono: string, b: Partial<Pedido>) {
         Array.isArray(b.pessoas) && Array.isArray(b.regras),
         "Revise o cadastro.",
       );
-      const ids = new Set(b.pessoas.map((p) => p.id));
-      exigir(ids.size === b.pessoas.length, "Pessoa duplicada.");
+      const porId = new Map(b.pessoas.map((p) => [p.id, p]));
+      exigir(porId.size === b.pessoas.length, "Pessoa duplicada.");
       for (const p of b.pessoas) {
         exigir(
           uuid(p.id) &&
             p.nome?.trim() &&
-            endereco(p.email) &&
+            (p.email === "" || endereco(p.email)) &&
             typeof p.participa === "boolean",
           "Revise nome, e-mail e participação.",
         );
@@ -109,6 +110,13 @@ export async function operar(dono: string, b: Partial<Pedido>) {
             email: p.email.trim().toLowerCase(),
             participa: p.participa,
             responsavel: p.responsavelId || null,
+            contatoId:
+              p.contatoId &&
+              p.contatoId !== p.id &&
+              porId.get(p.contatoId)?.email.toLowerCase() ===
+                p.email.toLowerCase()
+                ? p.contatoId
+                : null,
             nucleo: p.nucleoBloqueado || null,
             crianca: p.crianca === true,
             semEmailProprio: p.semEmailProprio === true,
@@ -124,7 +132,7 @@ export async function operar(dono: string, b: Partial<Pedido>) {
     }
     const pessoas: Pessoa[] = (
       await c.query(
-        'select id,nome,email,participa,crianca,sem_email_proprio as "semEmailProprio",responsavel as "responsavelId",nucleo as "nucleoBloqueado" from pessoa where evento=$1 order by nome,id',
+        'select id,nome,email,participa,crianca,sem_email_proprio as "semEmailProprio",responsavel as "responsavelId",contato_id as "contatoId",nucleo as "nucleoBloqueado" from pessoa where evento=$1 order by nome,id',
         [id],
       )
     ).rows;
@@ -132,6 +140,11 @@ export async function operar(dono: string, b: Partial<Pedido>) {
     const entrada = { participantes, regras: v.regras };
     const diagnostico = validarSorteio(entrada);
     if (b.acao === "confirmar" && !sorteio) {
+      exigir(
+        participantes.every((p) => endereco(p.email)),
+        "Complete os endereços de entrega antes de confirmar.",
+        409,
+      );
       exigir(
         diagnostico.estado !== "impossivel",
         "A lista precisa de ajustes.",
@@ -145,25 +158,22 @@ export async function operar(dono: string, b: Partial<Pedido>) {
       const minimo = diagnostico.minimoDeParesIndesejados;
       const pares = gerarSorteio(entrada, minimo);
       sorteio = randomUUID();
-      await tx
-        .insert(sorteios)
-        .values({
-          id: sorteio,
+      await c.query("update evento set atualizado_em=now() where id=$1", [id]);
+      await tx.insert(sorteios).values({
+        id: sorteio,
+        evento: id,
+        versao: v.versao,
+        minimo,
+        aceite: b.aceite === true,
+      });
+      await tx.insert(paresSorteio).values(
+        pares.map((par) => ({
           evento: id,
-          versao: v.versao,
-          minimo,
-          aceite: b.aceite === true,
-        });
-      await tx
-        .insert(paresSorteio)
-        .values(
-          pares.map((par) => ({
-            evento: id,
-            sorteio,
-            doador: par.de,
-            recebedor: par.para,
-          })),
-        );
+          sorteio,
+          doador: par.de,
+          recebedor: par.para,
+        })),
+      );
       for (const par of pares) {
         const p = participantes.find((p) => p.id === par.de)!;
         await pendente(c, sorteio, p.id, p.email, p.nome, true);
@@ -184,11 +194,10 @@ export async function operar(dono: string, b: Partial<Pedido>) {
       for (const pessoa of afetados) {
         const p = pessoa!;
         p.email = b.email!.trim().toLowerCase();
-        await c.query("update pessoa set email=$3 where evento=$1 and id=$2", [
-          id,
-          p.id,
-          p.email,
-        ]);
+        await c.query(
+          "update pessoa set email=$3, contato_id=null where evento=$1 and id=$2",
+          [id, p.id, p.email],
+        );
         await c.query(
           "update entrega set revogada=true,conteudo=null where sorteio=$1 and doador=$2 and not revogada",
           [sorteio, p.id],

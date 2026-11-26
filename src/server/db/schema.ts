@@ -23,6 +23,7 @@ export const pessoasEvento = pgTable(
     email: text().notNull(),
     participa: boolean().notNull(),
     responsavel: uuid(),
+    contatoId: uuid("contato_id"),
     nucleo: text(),
     crianca: boolean().notNull().default(false),
     semEmailProprio: boolean("sem_email_proprio").notNull().default(false),

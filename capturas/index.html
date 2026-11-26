@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amigo secreto da família · Antes e depois</title>
+<style>
+  *{box-sizing:border-box}body{background:#fff8ee;color:#173f35;font:16px/1.55 system-ui,sans-serif;margin:auto;max-width:1550px;padding:clamp(16px,4vw,64px)}
+  h1,h2{font-family:Georgia,serif;color:#782330}h1{font-size:clamp(2rem,4vw,4rem);line-height:1.05;margin:0}h2{margin:2.2rem 0 .4rem}
+  .par{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.3rem}
+  figure{margin:0}img{display:block;width:100%;height:auto;border:1px solid #d1c6ae;border-radius:5px}
+  figcaption{font-weight:650;margin:.4rem 0}button{font:inherit;color:inherit;padding:.4rem 1rem;border:1px solid #173f35;background:transparent;border-radius:5px;cursor:pointer}
+  button[aria-pressed=true]{color:white;background:#173f35}button:focus-visible,a:focus-visible{outline:3px solid #8b2635;outline-offset:3px}
+  body[data-modo=celular] .par{max-width:806px}@media(max-width:610px){.par{grid-template-columns:1fr}}
+</style>
+<h1>Amigo secreto da família</h1>
+<p>Comparação das telas em desenvolvimento, com dados fictícios. Abra uma captura para vê-la no tamanho original.</p>
+<div aria-label="Formato das capturas"><button type="button" aria-pressed="true" data-modo="desktop">Desktop · 1440 × 900</button> <button type="button" aria-pressed="false" data-modo="celular">Celular · 390 × 844</button></div>
+<main id="comparacao"></main>
+<script>
+const telas=[['Página inicial','inicio'],['Login','login'],['Meus eventos','eventos'],['Evento em preparação','preparacao'],['Evento confirmado','confirmado']];
+function mostrar(modo){
+  document.body.dataset.modo=modo;
+  document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.modo===modo)));
+  const secoes=telas.map(([titulo,tela])=>{
+    const sec=document.createElement('section'),h=document.createElement('h2'),grupo=document.createElement('div');
+    h.textContent=titulo;grupo.className='par';sec.append(h,grupo);
+    for(const fase of ['antes','depois']){
+      const legenda=fase==='antes'?'Antes':'Depois';
+      const nome=tela==='login'&&fase==='antes'?'inicio':tela;
+      const fig=document.createElement('figure'),cap=document.createElement('figcaption'),link=document.createElement('a'),img=document.createElement('img');
+      cap.textContent=legenda+(tela==='login'&&fase==='antes'?' · login e início dividiam a mesma tela':'');
+      link.href=fase+'/'+modo+'-'+nome+'.png';img.src=link.href;img.alt=titulo+' · '+legenda+' · '+modo;
+      link.append(img);fig.append(cap,link);grupo.append(fig);
+    }return sec;
+  });
+  document.getElementById('comparacao').replaceChildren(...secoes);
+}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>mostrar(b.dataset.modo));
+mostrar('desktop');
+</script>
+</html>

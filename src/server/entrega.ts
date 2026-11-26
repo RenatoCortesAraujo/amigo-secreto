@@ -42,8 +42,8 @@ export async function pendente(
 }
 export async function enviar(evento: string) {
   const reserva = randomBytes(16).toString("hex");
-  await pool.query(
-    `update entrega e set estado='verificar' from sorteio s where s.id=e.sorteio and s.evento=$1 and not revogada and conteudo is not null and primeira < now()-interval '23 hours' and (ate is null or ate<now())`,
+  const incertas = await pool.query(
+    `update entrega e set estado='verificar' from sorteio s where s.id=e.sorteio and s.evento=$1 and estado <> 'verificar' and not revogada and conteudo is not null and primeira < now()-interval '23 hours' and (ate is null or ate<now())`,
     [evento],
   );
   const { rows } = await pool.query(
@@ -101,4 +101,7 @@ export async function enviar(evento: string) {
       }
     }),
   );
+  if (rows.length || incertas.rowCount) {
+    await pool.query("update evento set atualizado_em=now() where id=$1", [evento]);
+  }
 }

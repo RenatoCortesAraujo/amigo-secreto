@@ -1,15 +1,16 @@
-import { validarSorteio } from "../../domain/sorteio/validar-sorteio.mjs";
+import {
+  construirCustos,
+  resolver,
+  validarSorteio,
+} from "../../domain/sorteio/validar-sorteio.mjs";
 import type { Diagnostico, Pessoa, Regra } from "./types";
 
 export type ResultadoPreview =
   | { tipo: "diagnostico"; diagnostico: Diagnostico }
   | { tipo: "erro_cadastro"; mensagem: string };
 
-export function validarCadastroLocal(
-  pessoas: Pessoa[],
-  regras: Regra[],
-): ResultadoPreview {
-  const participantes = pessoas
+function mapearParticipantes(pessoas: Pessoa[]) {
+  return pessoas
     .filter((p) => p.participa)
     .map((p) => {
       const entrada: {
@@ -30,7 +31,13 @@ export function validarCadastroLocal(
       }
       return entrada;
     });
+}
 
+export function validarCadastroLocal(
+  pessoas: Pessoa[],
+  regras: Regra[],
+): ResultadoPreview {
+  const participantes = mapearParticipantes(pessoas);
   const idsParticipantes = new Set(participantes.map((p) => p.id));
   const regrasValidas = regras
     .filter((r) => idsParticipantes.has(r.de) && idsParticipantes.has(r.para))
@@ -56,6 +63,43 @@ export function validarCadastroLocal(
           : "Revise os dados dos participantes e das regras.",
     };
   }
+}
+
+/** Gera pares válidos exclusivamente no navegador para a demonstração pública isolada. */
+export function gerarParesDemoLocal(
+  pessoas: Pessoa[],
+  regras: Regra[],
+): Array<{ de: Pessoa; para: Pessoa }> | null {
+  const participantes = mapearParticipantes(pessoas);
+  const ids = new Set(participantes.map((p) => p.id));
+  const regrasValidas = regras.filter((r) => ids.has(r.de) && ids.has(r.para));
+  const diag = validarSorteio({ participantes, regras: regrasValidas });
+  if (diag.estado === "impossivel") return null;
+
+  const lista = [...participantes];
+  for (let i = lista.length - 1; i > 0; i--) {
+    const buf = new Uint32Array(1);
+    crypto.getRandomValues(buf);
+    const j = buf[0] % (i + 1);
+    [lista[i], lista[j]] = [lista[j], lista[i]];
+  }
+  const custos = construirCustos({ participantes: lista, regras: regrasValidas });
+  const n = lista.length;
+  const paresIds = resolver(lista, custos, (rede: Array<Array<{ para: number; livre: boolean }>>) => {
+    return lista.map((p, i) => {
+      const aresta = rede[i].find((a) => !a.livre && a.para >= n && a.para < 2 * n);
+      if (!aresta) throw new Error("Par não encontrado");
+      return { de: p.id, para: lista[aresta.para - n].id };
+    });
+  }) as Array<{ de: string; para: string }>;
+
+  const porId = new Map(pessoas.map((p) => [p.id, p]));
+  return paresIds
+    .map((par) => ({
+      de: porId.get(par.de)!,
+      para: porId.get(par.para)!,
+    }))
+    .filter((par) => Boolean(par.de && par.para));
 }
 
 export function juntarNomes(nomes: string[]): string {
@@ -179,10 +223,12 @@ export function resumirRegrasAutomaticas(
     const b = pessoas.find((p) => p.id === r.para);
     if (!a || !b) continue;
     const sentido1Bloqueado =
-      parBloqueadoAutomaticamente(a, b) || bloqueiosDiretos.has(`${a.id}->${b.id}`);
+      parBloqueadoAutomaticamente(a, b) ||
+      bloqueiosDiretos.has(`${a.id}->${b.id}`);
     const sentido2Bloqueado =
       r.mutua &&
-      (parBloqueadoAutomaticamente(b, a) || bloqueiosDiretos.has(`${b.id}->${a.id}`));
+      (parBloqueadoAutomaticamente(b, a) ||
+        bloqueiosDiretos.has(`${b.id}->${a.id}`));
     if (sentido1Bloqueado || sentido2Bloqueado) {
       sobreposicoes.push(
         `A preferência "${descreverRegra(r, pessoas)}" coincide com um bloqueio obrigatório; o bloqueio obrigatório prevalece.`,
@@ -193,13 +239,48 @@ export function resumirRegrasAutomaticas(
   return { responsaveis, nucleos, sobreposicoes };
 }
 
+function formamUnicoNucleo(doadores: Pessoa[]): boolean {
+  if (doadores.length < 2) return false;
+  const ids = new Set(doadores.map((d) => d.id));
+  const mesmoNucleo = doadores.every(
+    (d) =>
+      d.nucleoBloqueado &&
+      d.nucleoBloqueado.trim() !== "" &&
+      d.nucleoBloqueado.trim() === doadores[0].nucleoBloqueado?.trim(),
+  );
+  if (mesmoNucleo) return true;
+
+  const respComum = doadores.find((d) => !d.responsavelId)?.id;
+  if (
+    respComum &&
+    doadores.every((d) => d.id === respComum || d.responsavelId === respComum)
+  ) {
+    return true;
+  }
+
+  const respCompartilhado = doadores[0].responsavelId;
+  if (
+    respCompartilhado &&
+    doadores.every((d) => d.responsavelId === respCompartilhado)
+  ) {
+    return true;
+  }
+
+  // Todos bloqueados entre si por vínculo direto
+  return doadores.every((a) =>
+    doadores.every((b) => a.id === b.id || parBloqueadoAutomaticamente(a, b) || !ids.has(b.id)),
+  );
+}
+
 export function descreverDiagnostico(
   diagnostico: Diagnostico | null,
   pessoas: Pessoa[],
 ): {
   titulo: string;
   detalhe: string;
+  envolvidos?: string;
   tom: "ok" | "aviso" | "erro";
+  causaVinculo?: boolean;
 } {
   if (!diagnostico) {
     return {
@@ -211,60 +292,84 @@ export function descreverDiagnostico(
 
   if (diagnostico.estado === "possivel") {
     return {
-      titulo: "Todas as regras podem ser atendidas.",
-      detalhe: "O sorteio respeitará todos os bloqueios e todas as preferências.",
+      titulo: "Sorteio viável",
+      detalhe:
+        "Todas as regras obrigatórias e preferências podem ser atendidas.",
       tom: "ok",
     };
   }
 
   if (diagnostico.estado === "revisar_preferencias") {
     const qtd = diagnostico.minimoDeParesIndesejados;
-    const plural = qtd === 1 ? "par marcado" : "pares marcados";
+    const plural = qtd === 1 ? "preferência" : "preferências";
     return {
-      titulo: `As regras obrigatórias cabem, mas pelo menos ${qtd} ${plural} para evitar terá de ocorrer.`,
-      detalhe:
-        "Você pode ajustar as regras ou aceitar esse mínimo antes de confirmar o sorteio.",
+      titulo: "Preferência precisa de aceite",
+      detalhe: `As regras obrigatórias cabem, mas pelo menos ${qtd} ${plural} de “evitar se possível” terá de ceder.`,
       tom: "aviso",
     };
   }
 
   if (diagnostico.motivo === "minimo_de_duas_pessoas") {
     return {
-      titulo: "São necessárias pelo menos duas pessoas participantes.",
+      titulo: "Faltam participantes",
       detalhe:
-        "Cadastre mais participantes entrando no sorteio para liberar a confirmação.",
+        "São necessárias pelo menos duas pessoas participantes para realizar o sorteio.",
       tom: "erro",
     };
   }
 
-  const doadores = (diagnostico.quemPresenteia ?? []).map((id) =>
-    nomePessoa(pessoas, id),
-  );
-  const recebedores = (diagnostico.quemPodeReceber ?? []).map((id) =>
-    nomePessoa(pessoas, id),
-  );
+  const doadoresIds = diagnostico.quemPresenteia ?? [];
+  const recebedoresIds = diagnostico.quemPodeReceber ?? [];
+  const doadoresPessoas = doadoresIds
+    .map((id) => pessoas.find((p) => p.id === id))
+    .filter((p): p is Pessoa => Boolean(p));
+  const doadores = doadoresIds.map((id) => nomePessoa(pessoas, id));
+  const recebedores = recebedoresIds.map((id) => nomePessoa(pessoas, id));
   const qtdDoadores = doadores.length;
   const qtdRecebedores = recebedores.length;
+  const ehNucleo = formamUnicoNucleo(doadoresPessoas);
+  const faltam = Math.max(1, qtdDoadores - qtdRecebedores);
 
-  const resumoDestinatarios =
-    qtdRecebedores === 0
-      ? "nenhum destinatário permitido"
-      : qtdRecebedores === 1
-        ? `apenas 1 destinatário permitido (${recebedores[0]})`
-        : `apenas ${qtdRecebedores} destinatários permitidos (${juntarNomes(recebedores)})`;
+  const titulo =
+    ehNucleo && faltam === 1
+      ? "Falta uma pessoa de fora"
+      : ehNucleo
+        ? `Faltam ${faltam} pessoas de fora`
+        : "Conflito nas regras";
+
+  const detalhe = ehNucleo
+    ? `Este núcleo tem ${qtdDoadores} pessoas e só ${qtdRecebedores} ${
+        qtdRecebedores === 1 ? "destinatário possível" : "destinatários possíveis"
+      }.`
+    : `${qtdDoadores} ${qtdDoadores === 1 ? "pessoa junta tem" : "pessoas juntas têm"} apenas ${
+        qtdRecebedores === 0
+          ? "nenhum destinatário possível"
+          : qtdRecebedores === 1
+            ? "1 destinatário possível"
+            : `${qtdRecebedores} destinatários possíveis`
+      }.`;
+
+  const envolvidos =
+    doadores.length > 0
+      ? `Grupo: ${juntarNomes(doadores)}${
+          recebedores.length > 0
+            ? ` · Destinatários possíveis: ${juntarNomes(recebedores)}`
+            : ""
+        }`
+      : undefined;
 
   return {
-    titulo: `Conflito nas regras: ${qtdDoadores} pessoa${qtdDoadores === 1 ? "" : "s"} junta${qtdDoadores === 1 ? "" : "s"} ${qtdDoadores === 1 ? "tem" : "têm"} ${resumoDestinatarios}.`,
-    detalhe:
-      doadores.length > 0
-        ? `Envolvidos: ${juntarNomes(doadores)}. Ajuste os bloqueios adicionais, vínculos ou adicione mais participantes e tente novamente.`
-        : "Ajuste os bloqueios ou adicione mais participantes para tornar o sorteio possível.",
+    titulo,
+    detalhe,
+    envolvidos,
     tom: "erro",
+    causaVinculo: ehNucleo,
   };
 }
 
 export interface GrupoEmailResumo {
   email: string;
+  pendente: boolean;
   participantes: Pessoa[];
   responsaveis: Pessoa[];
 }
@@ -272,9 +377,12 @@ export interface GrupoEmailResumo {
 export function agruparPorEmail(pessoas: Pessoa[]): GrupoEmailResumo[] {
   const mapa = new Map<string, GrupoEmailResumo>();
   for (const p of pessoas) {
-    const chave = p.email.trim().toLowerCase() || "(sem e-mail)";
+    const emailLimpo = p.email.trim();
+    const pendente = emailLimpo === "";
+    const chave = pendente ? `__pendente__:${p.id}` : emailLimpo.toLowerCase();
     const existente = mapa.get(chave) ?? {
-      email: p.email.trim() || "(sem e-mail)",
+      email: pendente ? "Contato pendente" : emailLimpo,
+      pendente,
       participantes: [],
       responsaveis: [],
     };

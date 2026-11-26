@@ -117,6 +117,14 @@ try {
   const revelar = (m) =>
     api("revelar", { token: new URL(m.link).hash.slice(1) });
   for (const m of familia) {
+    const capa = await ok(
+      await api("revelar", {
+        token: new URL(m.link).hash.slice(1),
+        envelope: true,
+      }),
+    );
+    assert.deepEqual(Object.keys(capa).sort(), ["doador", "evento"]);
+    assert.equal(m.assunto, "Amigo secreto de " + capa.doador);
     const r = await ok(await revelar(m));
     assert.equal(m.assunto, "Amigo secreto de " + r.doador);
     assert.equal(
@@ -190,6 +198,42 @@ try {
   assert.equal((await agir("confirmar", { versao, aceite: true })).status, 409);
   await ok(await agir("confirmar", { aceite: true }));
   console.log("Aceite obrigatório e versão desatualizada verificados.");
+  const repetido = "Encontro " + randomUUID().slice(0, 8);
+  const vazio = await ok(
+    await api("familia", { acao: "criar", nome: repetido }),
+  );
+  p = await ok(await api("familia", { acao: "criar", nome: repetido }));
+  evento = p.id;
+  const irene = pessoa("Irene"),
+    iris = pessoa("Íris", "");
+  p = await ok(await agir("editar", { pessoas: [irene, iris], regras: [] }));
+  assert.equal(p.diagnostico.estado, "possivel");
+  assert.equal((await agir("confirmar")).status, 409);
+  iris.email = irene.email;
+  iris.contatoId = irene.id;
+  p = await ok(await agir("editar", { pessoas: [irene, iris], regras: [] }));
+  const cadastrada = p.pessoas.find((p) => p.id === iris.id);
+  assert.equal(cadastrada.contatoId, irene.id);
+  assert.equal(cadastrada.responsavelId, null);
+  p = await ok(await agir("confirmar"));
+  assert.equal(p.entregas.length, 2);
+  const lista = await ok(await api("familia"));
+  assert.equal(lista.organizador, "Ana");
+  const homonimos = lista.eventos.filter((v) => v.nome === repetido);
+  assert.deepEqual(
+    homonimos.map((v) => [v.id, v.participantes, v.confirmado]),
+    [
+      [evento, 2, true],
+      [vazio.id, 0, false],
+    ],
+  );
+  assert.ok(
+    Date.parse(homonimos[0].atualizadoEm) >=
+      Date.parse(homonimos[1].atualizadoEm),
+  );
+  console.log(
+    "Envelope fechado, eventos homônimos, contato pendente e contato escolhido sem parentesco verificados.",
+  );
   const guardia = pessoa("Lia", "lia@example.test", { participa: false });
   const filhas = ["Iara", "Vera"].map((nome) =>
     pessoa(nome, guardia.email, {

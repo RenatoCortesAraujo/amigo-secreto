@@ -19,7 +19,11 @@ npm run migrate
 npm run dev
 ```
 
-Abra [o site local](http://localhost:3000), escolha **Entrar como Ana** e crie um evento. Use **Entrar como Rui** para testar um segundo organizador. O cadastro distingue adulto participante, dependente e responsável que só recebe mensagens. Na revisão, salve as alterações antes de aceitar preferências inevitáveis. Depois da confirmação, **Abrir caixa de mensagens (dev)** mostra uma mensagem por inscrição. Quem controla uma caixa compartilhada consegue abrir todos os resultados enviados a ela.
+Na página inicial, a família de exemplo permite testar o diagnóstico sem criar um evento. Para organizar o seu, abra **Criar meu sorteio**. No login de desenvolvimento, expanda **Acesso de teste** e entre como Ana. Rui tem uma lista separada de eventos. [Abrir o site local](http://localhost:3000)
+
+Na aba **Pessoas**, indique quem recebe o e-mail e quem é o responsável. Esses dados são independentes. Você pode salvar um nome com o contato pendente e completar o endereço na revisão. Depois de confirmar, abra a caixa de teste para conferir o envelope de cada inscrição. Quem controla uma caixa compartilhada consegue abrir todos os resultados enviados a ela.
+
+As capturas com dados fictícios comparam início, login, eventos, preparação e entregas em desktop e celular. [Ver comparação visual](capturas/index.html)
 
 `npm run setup` preserva um arquivo de ambiente já existente e encerra com erro se ele existir. Para configurar manualmente, use `.env.example` e gere duas chaves independentes com `node -p "require('crypto').randomBytes(32).toString('hex')"`. Para parar o banco no Windows, execute `node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe -D .local/postgres -w stop` na raiz do projeto.
 

@@ -26,6 +26,20 @@ declare module "../../domain/sorteio/validar-sorteio.mjs" {
         quemPodeReceber?: string[];
       };
 
+  export function construirCustos(entrada: {
+    participantes: ParticipanteEntrada[];
+    regras?: RegraEntrada[];
+  }): Array<Array<number | null>>;
+
+  export function resolver<T = ResultadoValidacao>(
+    participantes: ParticipanteEntrada[],
+    custos: Array<Array<number | null>>,
+    concluir?: (
+      rede: Array<Array<{ para: number; custo: number; livre: boolean }>>,
+      minimo: number,
+    ) => T,
+  ): T;
+
   export function validarSorteio(entrada: {
     participantes: ParticipanteEntrada[];
     regras?: RegraEntrada[];

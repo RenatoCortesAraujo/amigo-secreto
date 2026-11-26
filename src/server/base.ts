@@ -28,12 +28,16 @@ export class Falha extends Error {
     super(message);
   }
 }
-export async function dono() {
+export async function organizador() {
   const perfil = local && (await cookies()).get("perfil-local")?.value;
-  if (perfil === "ana" || perfil === "rui") return "local:" + perfil;
+  if (perfil === "ana" || perfil === "rui")
+    return { id: "local:" + perfil, nome: perfil === "ana" ? "Ana" : "Rui" };
   const sessao = await auth.api.getSession({ headers: await headers() });
   if (!sessao) throw new Falha("Entre para organizar seu evento.", 401);
-  return sessao.user.id;
+  return { id: sessao.user.id, nome: sessao.user.name };
+}
+export async function dono() {
+  return (await organizador()).id;
 }
 export function resposta(valor: unknown, status = 200) {
   return Response.json(valor, {

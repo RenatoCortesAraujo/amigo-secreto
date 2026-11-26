@@ -1,10 +1,7 @@
-import InicioClient from "./_components/InicioClient";
+import HomePublicaClient from "./_components/HomePublicaClient";
 
 export const dynamic = "force-dynamic";
 
 export default function HomePage() {
-  const nodeEnv = process.env["NODE_ENV"];
-  const mostrarLoginLocal = nodeEnv === "development" || nodeEnv === "test";
-
-  return <InicioClient mostrarLoginLocal={mostrarLoginLocal} />;
+  return <HomePublicaClient />;
 }

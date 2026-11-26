@@ -10,45 +10,114 @@ interface RegrasEditorProps {
   onChange: (novasRegras: Regra[]) => void;
 }
 
+type ModoDestino = "pessoa" | "nucleo";
+
 export default function RegrasEditor({
   pessoas,
   regras,
   onChange,
 }: RegrasEditorProps) {
   const participantes = pessoas.filter((p) => p.participa);
+  const nucleosExistentes = Array.from(
+    new Set(
+      participantes
+        .map((p) => p.nucleoBloqueado?.trim())
+        .filter((n): n is string => Boolean(n)),
+    ),
+  );
+
+  const [modoDestino, setModoDestino] = useState<ModoDestino>("pessoa");
   const [de, setDe] = useState("");
   const [para, setPara] = useState("");
+  const [nucleoAlvo, setNucleoAlvo] = useState("");
   const [tipo, setTipo] = useState<TipoRegra>("bloquear");
   const [mutua, setMutua] = useState(true);
   const [erroForm, setErroForm] = useState<string | null>(null);
 
   const automaticas = resumirRegrasAutomaticas(pessoas, regras);
 
+  function adicionarRegraUnica(
+    lista: Regra[],
+    nova: Regra,
+  ): { lista: Regra[]; adicionada: boolean } {
+    const jaExiste = lista.some(
+      (r) =>
+        r.tipo === nova.tipo &&
+        ((r.de === nova.de &&
+          r.para === nova.para &&
+          r.mutua === nova.mutua) ||
+          (nova.mutua &&
+            r.mutua &&
+            r.de === nova.para &&
+            r.para === nova.de)),
+    );
+    if (jaExiste) return { lista, adicionada: false };
+    return { lista: [...lista, nova], adicionada: true };
+  }
+
   function handleAdicionar(e: React.FormEvent) {
     e.preventDefault();
-    if (!de || !para) {
-      setErroForm("Selecione as duas pessoas participantes.");
-      return;
-    }
-    if (de === para) {
-      setErroForm("Selecione duas pessoas diferentes.");
+    if (!de) {
+      setErroForm("Selecione a pessoa de origem.");
       return;
     }
 
-    const jaExiste = regras.some(
-      (r) =>
-        r.tipo === tipo &&
-        ((r.de === de && r.para === para && r.mutua === mutua) ||
-          (mutua && r.mutua && r.de === para && r.para === de)),
+    if (modoDestino === "pessoa") {
+      if (!para) {
+        setErroForm("Selecione a pessoa de destino.");
+        return;
+      }
+      if (de === para) {
+        setErroForm("Selecione duas pessoas diferentes.");
+        return;
+      }
+      const { lista, adicionada } = adicionarRegraUnica(regras, {
+        de,
+        para,
+        tipo,
+        mutua,
+      });
+      if (!adicionada) {
+        setErroForm("Esta regra já foi adicionada.");
+        return;
+      }
+      setErroForm(null);
+      onChange(lista);
+      setPara("");
+      return;
+    }
+
+    if (!nucleoAlvo) {
+      setErroForm("Selecione o núcleo existente.");
+      return;
+    }
+    const membrosNucleo = participantes.filter(
+      (p) => p.nucleoBloqueado?.trim() === nucleoAlvo && p.id !== de,
     );
-    if (jaExiste) {
-      setErroForm("Esta regra já foi adicionada.");
+    if (membrosNucleo.length === 0) {
+      setErroForm("Não há outros participantes neste núcleo.");
       return;
     }
 
+    let listaAtual = [...regras];
+    let houveNova = false;
+    for (const membro of membrosNucleo) {
+      const res = adicionarRegraUnica(listaAtual, {
+        de,
+        para: membro.id,
+        tipo,
+        mutua,
+      });
+      listaAtual = res.lista;
+      if (res.adicionada) houveNova = true;
+    }
+    if (!houveNova) {
+      setErroForm("Todas as regras para este núcleo já estavam cadastradas.");
+      return;
+    }
     setErroForm(null);
-    onChange([...regras, { de, para, tipo, mutua }]);
-    setPara("");
+    onChange(listaAtual);
+    setNucleoAlvo("");
   }
 
   function handleRemover(indice: number) {
@@ -57,28 +126,104 @@ export default function RegrasEditor({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-[#e6dfd3] bg-white p-5 shadow-sm sm:p-6">
-        <h2 className="text-lg font-semibold text-[#1f2421]">
-          Adicionar regra entre participantes
+      {/* Bloqueios automáticos */}
+      <section
+        id="regras-automaticas"
+        tabIndex={-1}
+        aria-labelledby="titulo-protecoes-auto"
+        className="rounded-2xl border border-[#E3D8C6] bg-[#FFFDF9] p-5 shadow-sm"
+      >
+        <h2
+          id="titulo-protecoes-auto"
+          className="font-serif text-xl text-[#173F35]"
+        >
+          Proteções automáticas da família
         </h2>
-        <p className="mt-1 text-sm text-[#5b635e]">
-          Combine bloqueios obrigatórios (uma direção ou nos dois sentidos) e
-          preferências de “evitar se possível”.
+        <p className="mt-1 text-xs leading-relaxed text-[#525B55]">
+          Compartilhar apenas o endereço de e-mail entre adultos independentes
+          não cria parentesco nem bloqueio automático.
+        </p>
+
+        {automaticas.responsaveis.length === 0 &&
+        automaticas.nucleos.length === 0 ? (
+          <p className="mt-3 text-sm text-[#525B55]">
+            Nenhum vínculo de responsável ou núcleo familiar configurado até o
+            momento.
+          </p>
+        ) : (
+          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-[#1E2420]">
+            {automaticas.responsaveis.map((frase) => (
+              <li key={frase}>{frase}</li>
+            ))}
+            {automaticas.nucleos.map((frase) => (
+              <li key={frase}>{frase}</li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Adicionar restrição adicional */}
+      <section
+        aria-labelledby="titulo-nova-regra"
+        className="rounded-2xl border border-[#E3D8C6] bg-[#FFFDF9] p-5 shadow-sm"
+      >
+        <h2
+          id="titulo-nova-regra"
+          className="font-serif text-xl text-[#8B2635]"
+        >
+          Adicionar restrição ou preferência
+        </h2>
+        <p className="mt-1 text-sm text-[#525B55]">
+          Diferencie bloqueios obrigatórios de preferências (“evitar se
+          possível”) e escolha o sentido da regra.
         </p>
 
         {participantes.length < 2 ? (
-          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            Cadastre pelo menos duas pessoas participantes para criar regras
-            entre elas.
+          <p className="mt-4 rounded-xl border border-[#C6A15B]/50 bg-[#FDF3DF] px-4 py-3 text-sm text-[#6B4A10]">
+            Cadastre pelo menos duas pessoas participantes na aba{" "}
+            <strong>Pessoas</strong> para criar restrições adicionais.
           </p>
         ) : (
-          <form onSubmit={handleAdicionar} className="mt-5 space-y-4">
+          <form onSubmit={handleAdicionar} className="mt-4 space-y-4">
             {erroForm && (
               <div
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800"
+                className="rounded-xl border border-[#8B2635]/30 bg-[#FCECEE] px-4 py-2.5 text-sm text-[#8B2635]"
               >
                 {erroForm}
+              </div>
+            )}
+
+            {nucleosExistentes.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModoDestino("pessoa");
+                    setErroForm(null);
+                  }}
+                  className={`min-h-[36px] cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    modoDestino === "pessoa"
+                      ? "border-[#173F35] bg-[#EBF5EE] text-[#173F35]"
+                      : "border-[#E3D8C6] bg-[#FFF8EE] text-[#525B55]"
+                  }`}
+                >
+                  Entre duas pessoas
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModoDestino("nucleo");
+                    setErroForm(null);
+                  }}
+                  className={`min-h-[36px] cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                    modoDestino === "nucleo"
+                      ? "border-[#173F35] bg-[#EBF5EE] text-[#173F35]"
+                      : "border-[#E3D8C6] bg-[#FFF8EE] text-[#525B55]"
+                  }`}
+                >
+                  Com um núcleo existente
+                </button>
               </div>
             )}
 
@@ -86,15 +231,15 @@ export default function RegrasEditor({
               <div>
                 <label
                   htmlFor="regra-de"
-                  className="block text-sm font-medium text-[#1f2421]"
+                  className="block text-sm font-semibold text-[#1E2420]"
                 >
-                  Participante de origem
+                  Quem presenteia
                 </label>
                 <select
                   id="regra-de"
                   value={de}
                   onChange={(e) => setDe(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#d6cec0] bg-[#faf7f2] px-3.5 py-2 text-sm text-[#1f2421] focus:border-[#1b4d3e] focus:bg-white focus:outline-none"
+                  className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#D7CBB8] bg-[#FFF8EE] px-3.5 py-2 text-sm text-[#1E2420] focus:bg-white"
                 >
                   <option value="">Selecione...</option>
                   {participantes.map((p) => (
@@ -105,66 +250,104 @@ export default function RegrasEditor({
                 </select>
               </div>
 
-              <div>
-                <label
-                  htmlFor="regra-para"
-                  className="block text-sm font-medium text-[#1f2421]"
-                >
-                  Participante de destino
-                </label>
-                <select
-                  id="regra-para"
-                  value={para}
-                  onChange={(e) => setPara(e.target.value)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#d6cec0] bg-[#faf7f2] px-3.5 py-2 text-sm text-[#1f2421] focus:border-[#1b4d3e] focus:bg-white focus:outline-none"
-                >
-                  <option value="">Selecione...</option>
-                  {participantes
-                    .filter((p) => p.id !== de)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.nome}
+              {modoDestino === "pessoa" ? (
+                <div>
+                  <label
+                    htmlFor="regra-para"
+                    className="block text-sm font-semibold text-[#1E2420]"
+                  >
+                    Destinatário
+                  </label>
+                  <select
+                    id="regra-para"
+                    value={para}
+                    onChange={(e) => setPara(e.target.value)}
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#D7CBB8] bg-[#FFF8EE] px-3.5 py-2 text-sm text-[#1E2420] focus:bg-white"
+                  >
+                    <option value="">Selecione...</option>
+                    {participantes
+                      .filter((p) => p.id !== de)
+                      .map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.nome}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              ) : (
+                <div>
+                  <label
+                    htmlFor="regra-nucleo"
+                    className="block text-sm font-semibold text-[#1E2420]"
+                  >
+                    Núcleo familiar existente
+                  </label>
+                  <select
+                    id="regra-nucleo"
+                    value={nucleoAlvo}
+                    onChange={(e) => setNucleoAlvo(e.target.value)}
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#D7CBB8] bg-[#FFF8EE] px-3.5 py-2 text-sm text-[#1E2420] focus:bg-white"
+                  >
+                    <option value="">Selecione o núcleo...</option>
+                    {nucleosExistentes.map((n) => (
+                      <option key={n} value={n}>
+                        {n}
                       </option>
                     ))}
-                </select>
-              </div>
+                  </select>
+                </div>
+              )}
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="regra-tipo"
-                  className="block text-sm font-medium text-[#1f2421]"
-                >
-                  Tipo da regra
-                </label>
-                <select
-                  id="regra-tipo"
-                  value={tipo}
-                  onChange={(e) => setTipo(e.target.value as TipoRegra)}
-                  className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#d6cec0] bg-[#faf7f2] px-3.5 py-2 text-sm text-[#1f2421] focus:border-[#1b4d3e] focus:bg-white focus:outline-none"
-                >
-                  <option value="bloquear">
-                    Bloquear obrigatoriamente (não pode tirar)
-                  </option>
-                  <option value="evitar">
-                    Preferência: evitar se possível
-                  </option>
-                </select>
-              </div>
+              <fieldset>
+                <legend className="text-sm font-semibold text-[#1E2420]">
+                  Obrigatoriedade
+                </legend>
+                <div className="mt-1.5 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setTipo("bloquear")}
+                    className={`min-h-[42px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs transition ${
+                      tipo === "bloquear"
+                        ? "border-[#8B2635] bg-[#FCECEE] font-semibold text-[#8B2635]"
+                        : "border-[#E3D8C6] bg-[#FFF8EE] text-[#525B55]"
+                    }`}
+                  >
+                    <div>Bloqueio obrigatório</div>
+                    <div className="text-[11px] font-normal opacity-80">
+                      Nunca pode ocorrer
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTipo("evitar")}
+                    className={`min-h-[42px] cursor-pointer rounded-xl border px-3 py-2 text-left text-xs transition ${
+                      tipo === "evitar"
+                        ? "border-[#C6A15B] bg-[#FDF3DF] font-semibold text-[#6B4A10]"
+                        : "border-[#E3D8C6] bg-[#FFF8EE] text-[#525B55]"
+                    }`}
+                  >
+                    <div>Preferência</div>
+                    <div className="text-[11px] font-normal opacity-80">
+                      Evitar se possível
+                    </div>
+                  </button>
+                </div>
+              </fieldset>
 
-              <div>
-                <span className="block text-sm font-medium text-[#1f2421]">
+              <fieldset>
+                <legend className="text-sm font-semibold text-[#1E2420]">
                   Sentido
-                </span>
+                </legend>
                 <div className="mt-1.5 grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setMutua(false)}
                     className={`min-h-[42px] cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                       !mutua
-                        ? "border-[#1b4d3e] bg-[#1b4d3e]/10 text-[#13382d]"
-                        : "border-[#e6dfd3] bg-[#faf7f2] text-[#5b635e]"
+                        ? "border-[#173F35] bg-[#EBF5EE] text-[#173F35]"
+                        : "border-[#E3D8C6] bg-[#FFF8EE] text-[#525B55]"
                     }`}
                   >
                     Uma direção (→)
@@ -174,20 +357,20 @@ export default function RegrasEditor({
                     onClick={() => setMutua(true)}
                     className={`min-h-[42px] cursor-pointer rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                       mutua
-                        ? "border-[#1b4d3e] bg-[#1b4d3e]/10 text-[#13382d]"
-                        : "border-[#e6dfd3] bg-[#faf7f2] text-[#5b635e]"
+                        ? "border-[#173F35] bg-[#EBF5EE] text-[#173F35]"
+                        : "border-[#E3D8C6] bg-[#FFF8EE] text-[#525B55]"
                     }`}
                   >
                     Nos dois sentidos (↔)
                   </button>
                 </div>
-              </div>
+              </fieldset>
             </div>
 
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="min-h-[42px] cursor-pointer rounded-xl bg-[#1b4d3e] px-5 py-2 text-sm font-semibold text-white transition hover:bg-[#13382d]"
+                className="min-h-[42px] cursor-pointer rounded-xl bg-[#8B2635] px-5 py-2 text-sm font-semibold text-[#FFF8EE] transition hover:bg-[#701D2A]"
               >
                 Adicionar regra
               </button>
@@ -196,39 +379,51 @@ export default function RegrasEditor({
         )}
       </section>
 
-      <section className="rounded-2xl border border-[#e6dfd3] bg-white p-5 shadow-sm sm:p-6">
-        <h3 className="text-base font-semibold text-[#1f2421]">
-          Regras manuais ({regras.length})
+      {/* Regras manuais */}
+      <section
+        id="regras-manuais"
+        tabIndex={-1}
+        aria-labelledby="titulo-regras-manuais"
+        className="rounded-2xl border border-[#E3D8C6] bg-[#FFFDF9] p-5 shadow-sm"
+      >
+        <h3
+          id="titulo-regras-manuais"
+          className="font-serif text-xl text-[#1E2420]"
+        >
+          Restrições adicionais ({regras.length})
         </h3>
+
         {regras.length === 0 ? (
-          <p className="mt-2 text-sm text-[#5b635e]">
-            Nenhuma regra manual adicionada.
+          <p className="mt-2 text-sm text-[#525B55]">
+            Nenhuma restrição adicional cadastrada.
           </p>
         ) : (
-          <ul className="mt-3 divide-y divide-[#eee7db]">
+          <ul className="mt-3 divide-y divide-[#E3D8C6]">
             {regras.map((regra, index) => (
               <li
                 key={`${regra.de}-${regra.para}-${regra.tipo}-${regra.mutua}-${index}`}
                 className="flex flex-wrap items-center justify-between gap-3 py-3"
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <span
-                    className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
                       regra.tipo === "bloquear"
-                        ? "border-red-200 bg-red-50 text-red-800"
-                        : "border-amber-200 bg-amber-50 text-amber-900"
+                        ? "border-[#8B2635]/30 bg-[#FCECEE] text-[#8B2635]"
+                        : "border-[#C6A15B]/60 bg-[#FDF3DF] text-[#6B4A10]"
                     }`}
                   >
-                    {regra.tipo === "bloquear" ? "Obrigatória" : "Preferência"}
+                    {regra.tipo === "bloquear"
+                      ? "Bloqueio obrigatório"
+                      : "Preferência"}
                   </span>
-                  <span className="text-sm text-[#1f2421]">
+                  <span className="text-sm text-[#1E2420]">
                     {descreverRegra(regra, pessoas)}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleRemover(index)}
-                  className="cursor-pointer rounded-lg border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+                  className="min-h-[34px] cursor-pointer rounded-lg border border-[#8B2635]/25 bg-[#FCECEE] px-3 py-1 text-xs font-semibold text-[#8B2635] hover:bg-[#f8dce0]"
                 >
                   Remover
                 </button>
@@ -237,23 +432,6 @@ export default function RegrasEditor({
           </ul>
         )}
       </section>
-
-      {(automaticas.responsaveis.length > 0 ||
-        automaticas.nucleos.length > 0) && (
-        <section className="rounded-2xl border border-[#e6dfd3] bg-[#faf7f2] p-5">
-          <h3 className="text-sm font-semibold text-[#1f2421]">
-            Proteções automáticas do cadastro
-          </h3>
-          <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-sm text-[#5b635e]">
-            {automaticas.responsaveis.map((frase) => (
-              <li key={frase}>{frase}</li>
-            ))}
-            {automaticas.nucleos.map((frase) => (
-              <li key={frase}>{frase}</li>
-            ))}
-          </ul>
-        </section>
-      )}
     </div>
   );
 }
