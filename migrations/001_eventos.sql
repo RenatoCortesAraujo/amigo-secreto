@@ -1,0 +1,9 @@
+create table evento(id uuid primary key default gen_random_uuid(), dono text not null, nome text not null, versao int not null default 1, regras jsonb not null default '[]');
+create index evento_dono on evento(dono);
+create table pessoa(evento uuid references evento on delete cascade,id uuid,nome text not null,email text not null,participa boolean not null,responsavel uuid,nucleo text,primary key(evento,id),foreign key(evento,responsavel) references pessoa(evento,id) deferrable initially deferred);
+create table sorteio(id uuid primary key default gen_random_uuid(),evento uuid not null unique references evento on delete cascade,versao int not null,minimo int not null,aceite boolean not null,unique(evento,id));
+create table par(evento uuid not null,sorteio uuid not null,doador uuid not null,recebedor uuid not null,primary key(sorteio,doador),unique(sorteio,recebedor),check(doador<>recebedor),foreign key(evento,sorteio) references sorteio(evento,id) on delete cascade,foreign key(evento,doador) references pessoa(evento,id),foreign key(evento,recebedor) references pessoa(evento,id));
+create table entrega(id uuid primary key default gen_random_uuid(),sorteio uuid not null,doador uuid not null,inicial boolean not null,email text not null,hash text unique not null,conteudo text,validade timestamptz not null default now()+interval '30 days',revogada boolean not null default false,estado text not null default 'pendente',reserva uuid,ate timestamptz,primeira timestamptz,provedor text,foreign key(sorteio,doador) references par(sorteio,doador) on delete cascade);
+create unique index entrega_inicial on entrega(sorteio,doador) where inicial;
+create unique index entrega_ativa on entrega(sorteio,doador) where not revogada;
+create table caixa(entrega uuid primary key references entrega on delete cascade,assunto text not null,email text not null,link text not null);

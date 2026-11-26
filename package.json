@@ -1,0 +1,39 @@
+{
+  "name": "amigo-secreto",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1",
+    "build": "next build",
+    "migrate": "node --env-file=.env.local scripts/migrate.mjs",
+    "database": "node scripts/postgres.mjs",
+    "test": "vitest run tests/domain.test.mjs",
+    "test:integration": "node --env-file=.env.local tests/integracao.mjs",
+    "test:browser": "node --env-file=.env.local tests/navegador.mjs",
+    "setup": "node scripts/configurar.mjs",
+    "start": "next start",
+    "test:production": "node --env-file=.env.local tests/producao.mjs"
+  },
+  "dependencies": {
+    "@tailwindcss/postcss": "^4",
+    "better-auth": "^1.4",
+    "drizzle-orm": "^0.45",
+    "next": "^16",
+    "pg": "^8",
+    "react": "^19",
+    "react-dom": "^19",
+    "resend": "^6",
+    "tailwindcss": "^4"
+  },
+  "devDependencies": {
+    "@playwright/test": "latest",
+    "@types/node": "^22",
+    "@types/pg": "^8",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "embedded-postgres": "latest",
+    "prettier": "^3.10.1",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}
