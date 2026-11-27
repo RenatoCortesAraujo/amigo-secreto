@@ -1,0 +1,14 @@
+{
+  "eventoUrl": "http://localhost:3000/eventos/bdeeae5d-11d3-4369-9ab4-598f7232e5bf",
+  "dimensoes": [
+    "1440 × 900",
+    "390 × 844"
+  ],
+  "participantes": 6,
+  "enderecosAntesDoSexto": 3,
+  "mensagensNaCaixaDaMae": 3,
+  "linksDistintos": 3,
+  "confirmacoesRepetidas": 2,
+  "paresPreservados": true,
+  "errosJavaScript": []
+}

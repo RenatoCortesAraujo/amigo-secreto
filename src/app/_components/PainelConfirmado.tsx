@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { corrigirEmail, retomarEnvios } from "../_lib/api";
+import { conterFocoDialogo, useBloquearRolagemDialogo } from "../_lib/dialogo";
 import {
   emailValido,
   formatarEstadoEntrega,
@@ -38,6 +40,7 @@ export default function PainelConfirmado({
   >({});
 
   const [alvoCorrecao, setAlvoCorrecao] = useState<Pessoa | null>(null);
+  useBloquearRolagemDialogo(Boolean(alvoCorrecao));
   const [idsSelecionados, setIdsSelecionados] = useState<string[]>([]);
   const [novoEmail, setNovoEmail] = useState("");
 
@@ -546,109 +549,112 @@ export default function PainelConfirmado({
       </section>
 
       {/* Diálogo para corrigir e-mail */}
-      {alvoCorrecao && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="titulo-corrigir-email"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
-              fecharCorrecao();
-            }
-          }}
-        >
-          <div className="animate-pop-in w-full max-w-lg rounded-2xl border border-[#E3D8C6] bg-[#FFFDF9] p-6 shadow-xl">
-            <h3
-              id="titulo-corrigir-email"
-              className="font-serif text-2xl text-[#8B2635]"
-            >
-              Corrigir endereço de e-mail
-            </h3>
-            <p className="mt-1 text-sm text-[#525B55]">
-              O par sorteado será preservado. O link anterior das inscrições
-              selecionadas será revogado e um novo envio será emitido.
-            </p>
+      {alvoCorrecao &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="titulo-corrigir-email"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+            onKeyDown={(e) => {
+              conterFocoDialogo(e);
+              if (e.key === "Escape") {
+                e.preventDefault();
+                fecharCorrecao();
+              }
+            }}
+          >
+            <div className="animate-pop-in max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E3D8C6] bg-[#FFFDF9] p-6 shadow-xl">
+              <h3
+                id="titulo-corrigir-email"
+                className="font-serif text-2xl text-[#8B2635]"
+              >
+                Corrigir endereço de e-mail
+              </h3>
+              <p className="mt-1 text-sm text-[#525B55]">
+                O par sorteado será preservado. O link anterior das inscrições
+                selecionadas será revogado e um novo envio será emitido.
+              </p>
 
-            <form onSubmit={handleCorrigirEmail} className="mt-4 space-y-4">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-[#1E2420]">
-                    Inscrições com o e-mail {alvoCorrecao.email}:
-                  </span>
-                  {inscricoesMesmoEmail.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setIdsSelecionados(
-                          inscricoesMesmoEmail.map((item) => item.id),
-                        )
-                      }
-                      className="cursor-pointer text-xs font-semibold text-[#173F35] underline"
-                    >
-                      Selecionar todas
-                    </button>
-                  )}
+              <form onSubmit={handleCorrigirEmail} className="mt-4 space-y-4">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[#1E2420]">
+                      Inscrições com o e-mail {alvoCorrecao.email}:
+                    </span>
+                    {inscricoesMesmoEmail.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setIdsSelecionados(
+                            inscricoesMesmoEmail.map((item) => item.id),
+                          )
+                        }
+                        className="cursor-pointer text-xs font-semibold text-[#173F35] underline"
+                      >
+                        Selecionar todas
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="mt-2 space-y-2 rounded-xl border border-[#E3D8C6] bg-[#FFF8EE] p-3">
+                    {inscricoesMesmoEmail.map((item) => (
+                      <label
+                        key={item.id}
+                        className="flex cursor-pointer items-center gap-2.5 text-sm text-[#1E2420]"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={idsSelecionados.includes(item.id)}
+                          onChange={() => alternarIdCorrecao(item.id)}
+                          className="h-4 w-4 accent-[#173F35]"
+                        />
+                        <span>{item.nome}</span>
+                      </label>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="mt-2 space-y-2 rounded-xl border border-[#E3D8C6] bg-[#FFF8EE] p-3">
-                  {inscricoesMesmoEmail.map((item) => (
-                    <label
-                      key={item.id}
-                      className="flex cursor-pointer items-center gap-2.5 text-sm text-[#1E2420]"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={idsSelecionados.includes(item.id)}
-                        onChange={() => alternarIdCorrecao(item.id)}
-                        className="h-4 w-4 accent-[#173F35]"
-                      />
-                      <span>{item.nome}</span>
-                    </label>
-                  ))}
+                <div>
+                  <label
+                    htmlFor="corrigir-novo-email"
+                    className="block text-sm font-semibold text-[#1E2420]"
+                  >
+                    Novo endereço de e-mail
+                  </label>
+                  <input
+                    ref={inputNovoEmailRef}
+                    id="corrigir-novo-email"
+                    type="email"
+                    value={novoEmail}
+                    onChange={(e) => setNovoEmail(e.target.value)}
+                    placeholder="novo@exemplo.com"
+                    className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#D7CBB8] bg-[#FFF8EE] px-3.5 py-2 text-sm text-[#1E2420] focus:bg-white"
+                  />
                 </div>
-              </div>
 
-              <div>
-                <label
-                  htmlFor="corrigir-novo-email"
-                  className="block text-sm font-semibold text-[#1E2420]"
-                >
-                  Novo endereço de e-mail
-                </label>
-                <input
-                  ref={inputNovoEmailRef}
-                  id="corrigir-novo-email"
-                  type="email"
-                  value={novoEmail}
-                  onChange={(e) => setNovoEmail(e.target.value)}
-                  placeholder="novo@exemplo.com"
-                  className="mt-1.5 min-h-[42px] w-full rounded-xl border border-[#D7CBB8] bg-[#FFF8EE] px-3.5 py-2 text-sm text-[#1E2420] focus:bg-white"
-                />
-              </div>
-
-              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={fecharCorrecao}
-                  disabled={processando}
-                  className="min-h-[42px] cursor-pointer rounded-xl border border-[#D7CBB8] bg-white px-4 py-2 text-sm font-semibold text-[#1E2420] hover:bg-[#F7EFE2]"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={processando}
-                  className="min-h-[42px] cursor-pointer rounded-xl bg-[#8B2635] px-5 py-2 text-sm font-semibold text-[#FFF8EE] hover:bg-[#701D2A] disabled:opacity-60"
-                >
-                  {processando ? "Salvando..." : "Salvar e reenviar"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={fecharCorrecao}
+                    disabled={processando}
+                    className="min-h-[42px] cursor-pointer rounded-xl border border-[#D7CBB8] bg-white px-4 py-2 text-sm font-semibold text-[#1E2420] hover:bg-[#F7EFE2]"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={processando}
+                    className="min-h-[42px] cursor-pointer rounded-xl bg-[#8B2635] px-5 py-2 text-sm font-semibold text-[#FFF8EE] hover:bg-[#701D2A] disabled:opacity-60"
+                  >
+                    {processando ? "Salvando..." : "Salvar e reenviar"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

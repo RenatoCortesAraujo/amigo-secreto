@@ -1,12 +1,12 @@
-import { expect, test } from "vitest";
+import { test } from "node:test";
+import assert from "node:assert/strict";
 import {
   agruparPorEmail,
   descreverDiagnostico,
   validarCadastroLocal,
-} from "../src/app/_lib/regras-texto";
-import type { Pessoa } from "../src/app/_lib/types";
+} from "../src/app/_lib/regras-texto.ts";
 
-function pessoa(id: string, email: string, responsavelId?: string): Pessoa {
+function pessoa(id, email, responsavelId) {
   return { id, nome: id, email, responsavelId, participa: true };
 }
 
@@ -16,9 +16,12 @@ test("a revisão reúne destinatários por endereço e aponta contatos pendentes
     pessoa("Alice", "Ana@example.test"),
     pessoa("Marta", ""),
   ]);
-  expect(grupos).toHaveLength(2);
-  expect(grupos.find(g => !g.pendente)?.participantes.map(p => p.id)).toEqual(["Ana","Alice"]);
-  expect(grupos.find(g => g.pendente)?.participantes[0].id).toBe("Marta");
+  assert.equal(grupos.length, 2);
+  assert.deepEqual(
+    grupos.find((g) => !g.pendente)?.participantes.map((p) => p.id),
+    ["Ana", "Alice"],
+  );
+  assert.equal(grupos.find((g) => g.pendente)?.participantes[0].id, "Marta");
 });
 
 test("a prévia descreve o conflito do vínculo mesmo com um endereço diferente", () => {
@@ -30,13 +33,22 @@ test("a prévia descreve o conflito do vínculo mesmo com um endereço diferente
     pessoa("Rui", "rui@example.test"),
   ];
   const r = validarCadastroLocal(pessoas, []);
-  if (r.tipo !== "diagnostico") throw Error("Diagnóstico ausente");
-  expect(descreverDiagnostico(r.diagnostico, pessoas).detalhe).toMatch(/3 pessoas.*2 destinatários/);
+  assert.equal(r.tipo, "diagnostico");
+  assert.match(
+    descreverDiagnostico(r.diagnostico, pessoas).detalhe,
+    /3 pessoas.*2 destinatários/,
+  );
   pessoas.push(pessoa("Ivo", "ivo@example.test"));
-  expect(validarCadastroLocal(pessoas, [])).toMatchObject({diagnostico:{estado:"possivel"}});
+  assert.equal(
+    validarCadastroLocal(pessoas, []).diagnostico.estado,
+    "possivel",
+  );
 });
 
 test("e-mail compartilhado mantém elegibilidade sem vínculo de responsável", () => {
-  const pessoas = ["A", "B"].map(id => pessoa(id,"familia@example.test"));
-  expect(validarCadastroLocal(pessoas, [])).toMatchObject({diagnostico:{estado:"possivel"}});
+  const pessoas = ["A", "B"].map((id) => pessoa(id, "familia@example.test"));
+  assert.equal(
+    validarCadastroLocal(pessoas, []).diagnostico.estado,
+    "possivel",
+  );
 });

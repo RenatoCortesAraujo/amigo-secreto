@@ -7,7 +7,7 @@
     "build": "next build",
     "migrate": "node --env-file=.env.local scripts/migrate.mjs",
     "database": "node scripts/postgres.mjs",
-    "test": "vitest run tests/domain.test.mjs tests/revisao.test.ts",
+    "test": "node --experimental-strip-types --test tests/domain.test.mjs tests/revisao.test.mjs",
     "test:integration": "node --env-file=.env.local tests/integracao.mjs",
     "test:browser": "node --env-file=.env.local tests/navegador.mjs",
     "setup": "node scripts/configurar.mjs",
@@ -35,7 +35,6 @@
     "@types/react-dom": "^19",
     "embedded-postgres": "latest",
     "prettier": "^3.10.1",
-    "typescript": "^5",
-    "vitest": "^5.1.2"
+    "typescript": "^5"
   }
 }

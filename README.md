@@ -25,6 +25,8 @@ Na aba **Pessoas**, indique quem recebe o e-mail e quem é o responsável. Esses
 
 As capturas com dados fictícios comparam início, login, eventos, preparação e entregas em desktop e celular. [Ver comparação visual](capturas/index.html)
 
+Resultado da rodada no PC de casa: [validação local, correções e comandos executados](VALIDACAO_LOCAL.md).
+
 `npm run setup` preserva um arquivo de ambiente já existente e encerra com erro se ele existir. Para configurar manualmente, use `.env.example` e gere duas chaves independentes com `node -p "require('crypto').randomBytes(32).toString('hex')"`. Para parar o banco no Windows, execute `node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe -D .local/postgres -w stop` na raiz do projeto.
 
 ## Verificações
@@ -42,9 +44,9 @@ npm run test:production
 
 Se o Chrome estiver instalado, também é possível executar o teste do navegador com `BROWSER_CHANNEL=chrome` (PowerShell: `$env:BROWSER_CHANNEL='chrome'`). Os testes criam eventos e mensagens fictícios que ficam disponíveis para inspeção no painel local.
 
-- **Vitest** exercita o conflito entre mãe e filhas, o sexto participante, contatos independentes, responsáveis externos, regras direcionais e o custo mínimo da combinação.
+- **Node Test Runner** exercita o conflito entre mãe e filhas, o sexto participante, contatos independentes, responsáveis externos, regras direcionais e o custo mínimo da combinação. Usa o suporte a TypeScript do Node, sem módulos nativos de bundler nos testes de domínio.
 - **Integração HTTP e SQL** verifica o estado persistido após duas confirmações simultâneas. Injeta uma falha durante a transação e outra na caixa após o commit, compara os pares antes e depois da retomada e verifica versão, aceite, autorização, correção de contato, dez inscrições em sete endereços e três links para uma família.
-- **Playwright** usa uma tela móvel emulada de 390 × 844. Entra, cria o evento, cadastra a família pelo formulário, verifica o conflito, confirma após o sexto cadastro e abre os três links em contextos sem sessão. Também corrige uma inscrição, verifica a revogação do link e tenta abrir o evento com o segundo perfil.
+- **Playwright** percorre início, demonstração, login, eventos, Pessoas, Regras, Revisão e Entregas em celular de 390 × 844. Verifica a prévia dos bloqueios de responsável e núcleo, o teclado, o conflito de cinco pessoas, a liberação com a sexta e três envelopes em contextos sem sessão. Repete a confirmação, retoma o envio e compara os resultados. Também corrige uma inscrição, verifica a revogação do link e tenta abrir o evento com o segundo perfil. Registra capturas atuais em desktop de 1440 × 900 e celular em `capturas/depois/`, preservando `capturas/antes/`.
 
 Para experimentar uma falha de transporte manualmente, defina `LOCAL_MAIL_FAIL=true` em desenvolvimento. Após a confirmação, volte a `false`, reinicie o servidor e use **Retomar envios**.
 

@@ -36,6 +36,7 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
+      data-scroll-behavior="smooth"
       className={`${dmSans.variable} ${dmSerifText.variable}`}
     >
       <body className="min-h-screen overflow-x-hidden bg-[#FFF8EE] font-sans text-[#1E2420] antialiased selection:bg-[#173F35]/15 selection:text-[#173F35]">

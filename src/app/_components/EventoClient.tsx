@@ -13,7 +13,12 @@ import {
   descreverDiagnostico,
   validarCadastroLocal,
 } from "../_lib/regras-texto";
-import { emailValido, type Painel, type Pessoa, type Regra } from "../_lib/types";
+import {
+  emailValido,
+  type Painel,
+  type Pessoa,
+  type Regra,
+} from "../_lib/types";
 import AppShellAutenticado from "./AppShellAutenticado";
 import CadastroPessoas from "./CadastroPessoas";
 import PainelConfirmado from "./PainelConfirmado";
@@ -53,7 +58,11 @@ function sanitizarPessoasParaEnvio(pessoas: Pessoa[]): Pessoa[] {
     ) {
       item.contatoId = contatoRef.id;
     }
-    if (p.nucleoBloqueado && p.nucleoBloqueado.trim() !== "" && item.participa) {
+    if (
+      p.nucleoBloqueado &&
+      p.nucleoBloqueado.trim() !== "" &&
+      item.participa
+    ) {
       item.nucleoBloqueado = p.nucleoBloqueado.trim();
     }
     if (p.crianca) item.crianca = true;
@@ -252,9 +261,7 @@ export default function EventoClient({ eventoId }: EventoClientProps) {
       return;
     }
     if (diag.estado === "revisar_preferencias" && !aceitePreferencias) {
-      setErro(
-        "Aceite o mínimo de preferências antes de confirmar o sorteio.",
-      );
+      setErro("Aceite o mínimo de preferências antes de confirmar o sorteio.");
       return;
     }
 
@@ -605,8 +612,13 @@ export default function EventoClient({ eventoId }: EventoClientProps) {
                 )}
 
                 {aba === "pessoas" && (
-                  <div role="tabpanel" aria-labelledby="tab-pessoas" className="space-y-6">
+                  <div
+                    role="tabpanel"
+                    aria-labelledby="tab-pessoas"
+                    className="space-y-6"
+                  >
                     <CadastroPessoas
+                      regras={regras}
                       pessoas={pessoas}
                       onChange={handlePessoasChange}
                     />
@@ -633,7 +645,11 @@ export default function EventoClient({ eventoId }: EventoClientProps) {
                 )}
 
                 {aba === "regras" && (
-                  <div role="tabpanel" aria-labelledby="tab-regras" className="space-y-6">
+                  <div
+                    role="tabpanel"
+                    aria-labelledby="tab-regras"
+                    className="space-y-6"
+                  >
                     <RegrasEditor
                       pessoas={pessoas}
                       regras={regras}
