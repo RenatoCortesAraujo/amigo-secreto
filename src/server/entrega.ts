@@ -1,3 +1,4 @@
+import { montarEnvelope } from "./envelope";
 import {
   createHash,
   randomBytes,
@@ -77,12 +78,14 @@ export async function enviar(evento: string) {
         } else {
           if (process.env.VERCEL_ENV === "preview")
             throw Error("Preview sem envio externo.");
+          const permitido = process.env.RESEND_TEST_RECIPIENT?.trim().toLowerCase();
+          if (permitido && e.email.trim().toLowerCase() !== permitido) throw Error("Destinatário fora do teste.");
           const r = await new Resend(process.env.RESEND_API_KEY).emails.send(
             {
               from: m.remetente ?? process.env.EMAIL_FROM!,
               to: e.email,
               subject: m.assunto,
-              text: "Abra seu resultado individual: " + m.link,
+              ...montarEnvelope(m.assunto.replace(/^Amigo secreto de /, ""), m.link),
             },
             { idempotencyKey: e.id },
           );
