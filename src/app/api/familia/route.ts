@@ -10,6 +10,9 @@ import {
 } from "../../../server/base";
 import { operar } from "../../../server/evento";
 import { enviar } from "../../../server/entrega";
+
+export const maxDuration = 60;
+
 export async function GET(req: Request) {
   try {
     const owner = await organizador(),
@@ -35,6 +38,7 @@ export async function GET(req: Request) {
     return erro(e);
   }
 }
+
 export async function POST(req: Request) {
   try {
     const owner = await organizador(),
