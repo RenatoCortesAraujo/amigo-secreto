@@ -48,20 +48,6 @@ export async function pendente(
 }
 
 export async function enviar(evento: string) {
-  const emailjs = {
-    serviceId: process.env.EMAILJS_SERVICE_ID?.trim(),
-    templateId: process.env.EMAILJS_TEMPLATE_ID?.trim(),
-    publicKey: process.env.EMAILJS_PUBLIC_KEY?.trim(),
-    privateKey: process.env.EMAILJS_PRIVATE_KEY?.trim(),
-  };
-  if (
-    !emailjs.serviceId ||
-    !emailjs.templateId ||
-    !emailjs.publicKey ||
-    !emailjs.privateKey
-  )
-    throw Error("Configure as variáveis do EmailJS.");
-
   // Um lock global serializa chamadas simultâneas e respeita 1 envio por segundo.
   const lock = await pool.connect();
   let bloqueado = false;
@@ -107,6 +93,19 @@ export async function enviar(evento: string) {
         } else {
           if (process.env.VERCEL_ENV === "preview")
             throw Error("Preview sem envio externo.");
+          const emailjs = {
+            serviceId: process.env.EMAILJS_SERVICE_ID?.trim(),
+            templateId: process.env.EMAILJS_TEMPLATE_ID?.trim(),
+            publicKey: process.env.EMAILJS_PUBLIC_KEY?.trim(),
+            privateKey: process.env.EMAILJS_PRIVATE_KEY?.trim(),
+          };
+          if (
+            !emailjs.serviceId ||
+            !emailjs.templateId ||
+            !emailjs.publicKey ||
+            !emailjs.privateKey
+          )
+            throw Error("Configure as variáveis do EmailJS.");
           const envelope = montarEnvelope(
             mensagem.assunto.replace(/^Amigo secreto de /, ""),
             mensagem.link,
