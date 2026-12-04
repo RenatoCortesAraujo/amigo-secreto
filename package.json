@@ -24,7 +24,6 @@
     "pg": "^8",
     "react": "^19",
     "react-dom": "^19",
-    "resend": "^6",
     "tailwindcss": "^4"
   },
   "devDependencies": {
