@@ -21,6 +21,8 @@ npm run dev
 
 Na página inicial, a família de exemplo permite testar o diagnóstico sem criar um evento. Para organizar o seu, abra **Criar meu sorteio**. No login de desenvolvimento, expanda **Acesso de teste** e entre como Ana. Rui tem uma lista separada de eventos. [Abrir o site local](http://localhost:3000)
 
+Organizadores podem criar uma conta em `/cadastro` com nome, email e senha (mínimo de 8 caracteres) e depois entrar em `/login`. O fluxo usa Better Auth e as tabelas de autenticação da migration `002_auth.sql`; não exige provedor externo. O login Google é opcional.
+
 Na aba **Pessoas**, indique quem recebe o e-mail e quem é o responsável. Esses dados são independentes. Você pode salvar um nome com o contato pendente e completar o endereço na revisão. Depois de confirmar, abra a caixa de teste para conferir o envelope de cada inscrição. Quem controla uma caixa compartilhada consegue abrir todos os resultados enviados a ela.
 
 As capturas com dados fictícios comparam início, login, eventos, preparação e entregas em desktop e celular. [Ver comparação visual](capturas/index.html)
@@ -65,7 +67,7 @@ Os links expiram em 30 dias. Para aplicar a retenção, execute diariamente `nod
 | Serviço | Configuração necessária |
 | --- | --- |
 | Vercel | Projeto Next.js com runtime Node, região próxima do banco, domínio HTTPS em `BETTER_AUTH_URL`, segredo de sessão em `BETTER_AUTH_SECRET` e chave AES de 64 dígitos hexadecimais em `DELIVERY_KEY`. Preserve a chave enquanto houver entregas pendentes. |
-| Google | Cliente OAuth do tipo aplicação Web, tela de consentimento, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e URI autorizada `https://SEU-DOMINIO/api/auth/callback/google`. |
+| Autenticação | Cadastro e login por email e senha funcionam pelo Better Auth e pelas tabelas da migration `002_auth.sql`. O login Google é opcional; se habilitá-lo, configure `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e a URI `https://SEU-DOMINIO/api/auth/callback/google`. |
 | Neon | Banco PostgreSQL, `DATABASE_URL` com pool para o runtime e `DIRECT_URL` direta com permissão para migrations. Rode `node scripts/migrate.mjs` no processo de release com essas variáveis. |
 | Resend | Domínio remetente verificado por DNS, `RESEND_API_KEY` para envio e `EMAIL_FROM` com remetente desse domínio. |
 
