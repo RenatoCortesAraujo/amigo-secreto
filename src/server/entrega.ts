@@ -1,4 +1,3 @@
-import { montarEnvelope } from "./envelope";
 import {
   createHash,
   randomBytes,
@@ -106,10 +105,6 @@ export async function enviar(evento: string) {
             !emailjs.privateKey
           )
             throw Error("Configure as variáveis do EmailJS.");
-          const envelope = montarEnvelope(
-            mensagem.assunto.replace(/^Amigo secreto de /, ""),
-            mensagem.link,
-          );
           const response = await fetch(
             "https://api.emailjs.com/api/v1.0/email/send",
             {
@@ -123,8 +118,8 @@ export async function enviar(evento: string) {
                 template_params: {
                   to_email: e.email,
                   assunto: mensagem.assunto,
-                  html: envelope.html,
-                  text: envelope.text,
+                  nome: mensagem.assunto.replace(/^Amigo secreto de /, ""),
+                  link: mensagem.link,
                 },
               }),
             },
