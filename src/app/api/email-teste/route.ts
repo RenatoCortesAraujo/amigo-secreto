@@ -1,6 +1,5 @@
 import { resposta } from "../../../server/base";
 import { destinatarioAutorizado } from "../../../server/email-teste";
-import { montarEnvelope } from "../../../server/envelope";
 
 export async function POST(req: Request) {
   const base = process.env.BETTER_AUTH_URL;
@@ -26,7 +25,6 @@ export async function POST(req: Request) {
 
   const demo = new URL("/#exemplo-familia", base).href;
   try {
-    const envelope = montarEnvelope("Renato", demo, true);
     const response = await fetch(
       "https://api.emailjs.com/api/v1.0/email/send",
       {
@@ -40,8 +38,8 @@ export async function POST(req: Request) {
           template_params: {
             to_email: email,
             assunto: "Renato, seu envelope de teste chegou!",
-            html: envelope.html,
-            text: envelope.text,
+            nome: "Renato",
+            link: demo,
           },
         }),
       },
