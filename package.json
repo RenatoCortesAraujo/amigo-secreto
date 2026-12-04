@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
-    "build": "next build",
+    "build": "node scripts/build.mjs",
     "migrate": "node --env-file=.env.local scripts/migrate.mjs",
     "database": "node scripts/postgres.mjs",
     "test": "node --experimental-strip-types --test tests/domain.test.mjs tests/revisao.test.mjs",
