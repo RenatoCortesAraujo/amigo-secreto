@@ -5,14 +5,16 @@ O envio usa o serviço de email pessoal conectado ao EmailJS. Para esta aplicaç
 ## Criar o serviço e o modelo
 
 1. No painel do EmailJS, conecte o Gmail como serviço pessoal.
-2. Crie um modelo com:
+2. Crie um modelo. O modelo pré-pronto **Auto-Reply** pode ser usado como ponto de partida para o email principal.
+3. Configure os campos do modelo:
    - **To Email:** `{{to_email}}`
    - **Subject:** `{{assunto}}`
    - **Content:** `{{{html}}}`
    - **From Email:** deixe usar o endereço padrão do serviço Gmail conectado.
-3. Copie o ID do serviço, o ID do modelo e a Public Key e Private Key da conta.
+4. Na aba **Auto-Reply** do modelo, não vincule outro modelo. Essa função envia uma segunda mensagem a cada convite e consome uma solicitação adicional.
+5. Copie o ID do serviço, o ID do modelo e a Public Key e Private Key da conta.
 
-O HTML é montado pelo servidor e os nomes são escapados antes de serem incluídos. Não substitua `{{{html}}}` por conteúdo enviado diretamente pelo navegador.
+O HTML completo do convite é montado pelo servidor com as cores natalinas e o link individual para a pessoa revelar quem tirou. O conteúdo do email não revela o nome sorteado diretamente na caixa de entrada: o botão abre o envelope protegido no site. Não substitua `{{{html}}}` por conteúdo enviado diretamente pelo navegador.
 
 ## Variáveis no Vercel
 
