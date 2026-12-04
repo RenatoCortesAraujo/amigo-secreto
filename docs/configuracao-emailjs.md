@@ -12,7 +12,7 @@ O template criado para o projeto usa estes campos:
 - **From Email:** use o endereço padrão do serviço Gmail conectado.
 - **Content:** HTML do template com as variáveis `{{nome}}` e `{{link}}`.
 
-O botão e o endereço alternativo usam `{{link}}), que abre o envelope individual protegido. O resultado não aparece diretamente no corpo do email; a pessoa o revela no site. O app envia os parâmetros `to_email`, `assunto`, `nome` e `link` a cada convite.
+O botão e o endereço alternativo usam `{{link}}`, que abre o envelope individual protegido. O resultado não aparece diretamente no corpo do email; a pessoa o revela no site. O app envia os parâmetros `to_email`, `assunto`, `nome` e `link` a cada convite.
 
 Na aba **Auto-Reply** do template, não vincule outro modelo. Essa função envia um segundo email a cada convite e consome uma solicitação adicional.
 
