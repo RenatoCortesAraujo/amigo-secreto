@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,16 +13,24 @@ import CabecalhoPublico from "./CabecalhoPublico";
 
 interface LoginClientProps {
   mostrarLoginLocal: boolean;
+  googleConfigurado: boolean;
   destinoPosLogin: string;
+  cadastroInicial: boolean;
 }
 
 export default function LoginClient({
   mostrarLoginLocal,
+  googleConfigurado,
   destinoPosLogin,
+  cadastroInicial,
 }: LoginClientProps) {
   const router = useRouter();
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [cadastro, setCadastro] = useState(cadastroInicial);
+  const [nome, setNome] = useState("");
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
 
   useEffect(() => {
     let ativo = true;
@@ -52,13 +60,53 @@ export default function LoginClient({
         callbackURL: destinoPosLogin,
       });
       if (resposta.error) {
-        throw new Error("Não foi possível iniciar o login com Google.");
+        throw new Error(
+          resposta.error.message || "Não foi possível iniciar o login com Google.",
+        );
       }
     } catch (err) {
       setErro(
         err instanceof Error
           ? err.message
           : "Não foi possível iniciar o login com Google.",
+      );
+      setEnviando(false);
+    }
+  }
+
+  async function handleAutenticacao(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setErro(null);
+    setEnviando(true);
+
+    try {
+      const credenciais = {
+        email: email.trim(),
+        password: senha,
+        callbackURL: destinoPosLogin,
+      };
+      const resposta = cadastro
+        ? await authClient.signUp.email({
+            ...credenciais,
+            name: nome.trim(),
+          })
+        : await authClient.signIn.email(credenciais);
+
+      if (resposta.error) {
+        throw new Error(
+          resposta.error.message || "Não foi possível acessar sua conta.",
+        );
+      }
+
+      router.replace(destinoPosLogin);
+      router.refresh();
+    } catch (err) {
+      setErro(
+        err instanceof Error
+          ? err.message
+          : cadastro
+            ? "Não foi possível criar sua conta. Confira os dados e tente novamente."
+            : "Não foi possível entrar. Confira seu email e senha.",
       );
       setEnviando(false);
     }
@@ -97,7 +145,9 @@ export default function LoginClient({
             </Link>
 
             <h1 className="mt-4 font-serif text-4xl leading-[1.08] text-[#8B2635] sm:text-5xl">
-              Entrar como organizador
+              {cadastro
+                ? "Criar conta de organizador"
+                : "Entrar como organizador"}
             </h1>
 
             <div
@@ -106,8 +156,9 @@ export default function LoginClient({
             />
 
             <p className="mt-4 text-base leading-relaxed text-[#3B433E]">
-              Acesse sua conta para criar, organizar e acompanhar os amigos
-              secretos da sua família.
+              {cadastro
+                ? "Crie sua conta para organizar os amigos secretos da sua família."
+                : "Acesse sua conta para criar, organizar e acompanhar os amigos secretos da sua família."}
             </p>
 
             {erro && (
@@ -120,38 +171,96 @@ export default function LoginClient({
             )}
 
             <div className="mt-7 space-y-4">
-              <button
-                type="button"
-                onClick={handleLoginGoogle}
-                disabled={enviando}
-                className="flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-[#D7CBB8] bg-[#FFFDF9] px-5 py-3 text-base font-semibold text-[#1E2420] shadow-sm transition hover:border-[#C6A15B] hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <svg
-                  aria-hidden="true"
-                  className="h-5 w-5"
-                  viewBox="0 0 24 24"
+              <form onSubmit={handleAutenticacao} className="space-y-4">
+                {cadastro && (
+                  <label className="block space-y-1.5 text-sm font-semibold text-[#173F35]">
+                    <span>Nome</span>
+                    <input
+                      type="text"
+                      name="name"
+                      autoComplete="name"
+                      required
+                      maxLength={120}
+                      value={nome}
+                      onChange={(event) => setNome(event.target.value)}
+                      className="min-h-[48px] w-full rounded-xl border border-[#D7CBB8] bg-[#FFFDF9] px-4 font-normal text-[#1E2420] outline-none focus:border-[#C6A15B] focus:ring-2 focus:ring-[#C6A15B]/20"
+                    />
+                  </label>
+                )}
+                <label className="block space-y-1.5 text-sm font-semibold text-[#173F35]">
+                  <span>Email</span>
+                  <input
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    required
+                    maxLength={254}
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="min-h-[48px] w-full rounded-xl border border-[#D7CBB8] bg-[#FFFDF9] px-4 font-normal text-[#1E2420] outline-none focus:border-[#C6A15B] focus:ring-2 focus:ring-[#C6A15B]/20"
+                  />
+                </label>
+                <label className="block space-y-1.5 text-sm font-semibold text-[#173F35]">
+                  <span>Senha</span>
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete={cadastro ? "new-password" : "current-password"}
+                    required
+                    minLength={cadastro ? 8 : undefined}
+                    maxLength={128}
+                    value={senha}
+                    onChange={(event) => setSenha(event.target.value)}
+                    className="min-h-[48px] w-full rounded-xl border border-[#D7CBB8] bg-[#FFFDF9] px-4 font-normal text-[#1E2420] outline-none focus:border-[#C6A15B] focus:ring-2 focus:ring-[#C6A15B]/20"
+                  />
+                  {cadastro && (
+                    <span className="block text-xs font-normal text-[#525B55]">
+                      Use pelo menos 8 caracteres.
+                    </span>
+                  )}
+                </label>
+                <button
+                  type="submit"
+                  disabled={enviando}
+                  className="flex min-h-[50px] w-full cursor-pointer items-center justify-center rounded-xl bg-[#173F35] px-5 py-3 text-base font-semibold text-white shadow-sm transition hover:bg-[#245849] disabled:cursor-wait disabled:opacity-60"
                 >
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09Z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23Z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62Z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53Z"
-                  />
-                </svg>
-                <span>
-                  {enviando ? "Conectando..." : "Continuar com Google"}
-                </span>
-              </button>
+                  {enviando
+                    ? cadastro
+                      ? "Criando conta..."
+                      : "Entrando..."
+                    : cadastro
+                      ? "Criar conta"
+                      : "Entrar com email"}
+                </button>
+              </form>
+
+              <p className="text-center text-sm text-[#3B433E]">
+                {cadastro ? "Já tem uma conta?" : "Ainda não tem uma conta?"}{" "}
+                <Link
+                  href={cadastro ? "/login" : "/cadastro"}
+                  className="font-semibold text-[#8B2635] underline underline-offset-2"
+                >
+                  {cadastro ? "Entrar" : "Criar conta"}
+                </Link>
+              </p>
+
+              {googleConfigurado && (
+                <>
+                  <div className="flex items-center gap-3 py-1 text-xs text-[#6A716D]">
+                    <span className="h-px flex-1 bg-[#E3D8C6]" />
+                    <span>ou</span>
+                    <span className="h-px flex-1 bg-[#E3D8C6]" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleLoginGoogle}
+                    disabled={enviando}
+                    className="flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-3 rounded-xl border border-[#D7CBB8] bg-[#FFFDF9] px-5 py-3 text-base font-semibold text-[#1E2420] shadow-sm transition hover:border-[#C6A15B] hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <span>Continuar com Google</span>
+                  </button>
+                </>
+              )}
 
               {mostrarLoginLocal && (
                 <details className="rounded-xl border border-[#E3D8C6] bg-[#FFFDF9] p-4">
