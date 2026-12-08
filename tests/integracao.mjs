@@ -113,7 +113,58 @@ try {
   const diagnosticoRui = await ok(await api("email-diagnostico", null, "rui"));
   assert.equal(diagnosticoRui.pendentes, 0);
   assert.equal((await api("email-diagnostico", null, "visitante")).status, 401);
+  const envelopesAntes = (
+    await db.query("select id,hash from entrega where sorteio=$1 order by id", [
+      antes[0].id,
+    ])
+  ).rows;
+  await db.query(
+    "update entrega set estado='verificar',primeira=now()-interval '48 hours' where sorteio=$1 and estado='falha'",
+    [antes[0].id],
+  );
   await ok(await agir("retomar"));
+  assert.equal(
+    (await situacao()).filter((x) => x.estado === "verificar").length,
+    3,
+  );
+  assert.equal((await agir("retomar", { revisado: "sim" })).status, 400);
+  assert.equal(
+    (
+      await api(
+        "familia",
+        { id: evento, versao: p.versao, acao: "retomar", revisado: true },
+        "rui",
+      )
+    ).status,
+    404,
+  );
+  const versaoAntesRevisao = p.versao;
+  p = await ok(await agir("retomar", { revisado: true }));
+  assert.equal(p.versao, versaoAntesRevisao + 1);
+  assert.equal(
+    (await agir("retomar", { versao: versaoAntesRevisao, revisado: true }))
+      .status,
+    409,
+  );
+  const revisadas = (
+    await db.query(
+      "select count(*)::int n from entrega where sorteio=$1 and revisada_por='local:ana' and revisada_em is not null",
+      [antes[0].id],
+    )
+  ).rows[0].n;
+  assert.equal(revisadas, 3);
+  assert.deepEqual(
+    (
+      await db.query(
+        "select id,hash from entrega where sorteio=$1 order by id",
+        [antes[0].id],
+      )
+    ).rows,
+    envelopesAntes,
+  );
+  console.log(
+    "Revisão explícita: mesmos links e pares; autorização, auditoria e bloqueio de repetição verificados.",
+  );
   const depois = await situacao();
   assert.deepEqual(
     depois,

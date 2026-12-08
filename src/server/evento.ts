@@ -28,6 +28,7 @@ type Pedido = {
   aceite: boolean;
   ids: string[];
   email: string;
+  revisado: boolean;
 };
 const uuid = (s: string) =>
   /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s);
@@ -206,6 +207,27 @@ export async function operar(dono: string, b: Partial<Pedido>) {
       }
       v.versao++;
       await c.query("update evento set versao=$2 where id=$1", [id, v.versao]);
+    }
+    if (b.acao === "retomar" && b.revisado !== undefined) {
+      exigir(typeof b.revisado === "boolean", "Confirme a revisão dos envios.");
+      if (b.revisado) {
+        exigir(sorteio, "Confirme o sorteio antes de retomar.", 409);
+        const liberadas = await c.query(
+          `update entrega set estado='pendente',primeira=null,reserva=null,ate=null,
+           erro_codigo=null,erro_etapa=null,revisada_em=now(),revisada_por=$2
+           where sorteio=$1 and estado='verificar' and not revogada
+           and conteudo is not null and validade>now() and (ate is null or ate<now())`,
+          [sorteio, dono],
+        );
+        if (liberadas.rowCount) {
+          // A versão impede que a mesma autorização seja repetida por concorrência/replay.
+          v.versao++;
+          await c.query(
+            "update evento set versao=$2,atualizado_em=now() where id=$1",
+            [id, v.versao],
+          );
+        }
+      }
     }
     const entregas = (
       await c.query(
