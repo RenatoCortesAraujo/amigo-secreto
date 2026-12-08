@@ -112,6 +112,7 @@ export async function confirmarEvento(params: {
 export async function retomarEnvios(params: {
   id: string;
   versao: number;
+  revisado?: boolean;
 }): Promise<Painel> {
   const res = await fetch("/api/familia", {
     method: "POST",
@@ -120,6 +121,7 @@ export async function retomarEnvios(params: {
       acao: "retomar",
       id: params.id,
       versao: params.versao,
+      revisado: params.revisado,
     }),
   });
   return parseResponse<Painel>(res);

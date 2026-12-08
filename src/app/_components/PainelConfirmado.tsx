@@ -107,6 +107,14 @@ export default function PainelConfirmado({
   }, [alvoCorrecao]);
 
   async function handleRetomar() {
+    const revisado = contagem.verificar > 0;
+    if (
+      revisado &&
+      !window.confirm(
+        `Há ${contagem.verificar} envio(s) aguardando conferência. Verifique no histórico do serviço que essas mensagens não foram entregues. Retomar os envios do evento preservando os mesmos links e pares? Uma mensagem já entregue pode ser duplicada.`,
+      )
+    )
+      return;
     setErro(null);
     setMensagemSucesso(null);
     setProcessando(true);
@@ -114,6 +122,7 @@ export default function PainelConfirmado({
       const atualizado = await retomarEnvios({
         id: painel.id,
         versao: painel.versao,
+        revisado,
       });
       onPainelAtualizado(atualizado);
       setMensagemSucesso("Processamento de envios pendentes concluído.");

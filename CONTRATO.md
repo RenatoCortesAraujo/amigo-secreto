@@ -11,7 +11,7 @@ A API obtém o organizador da sessão. O modo local oferece os perfis fictícios
 | Criar | POST /api/familia com `acao: "criar", nome` | Painel |
 | Salvar rascunho | POST com `acao: "editar", id, versao, pessoas, regras` | Painel revalidado |
 | Confirmar | POST com `acao: "confirmar", id, versao, aceite` | Painel confirmado com o estado das entregas |
-| Retomar envios | POST com `acao: "retomar", id, versao` | Painel com os estados atualizados |
+| Retomar envios | POST com `acao: "retomar", id, versao` e `revisado: true` somente após conferência dos envios em Verificar | Painel com os estados atualizados |
 | Corrigir contato | POST com `acao: "corrigir", id, versao, ids, email` | Painel após revogar e reemitir os links das inscrições selecionadas |
 
 O painel contém `id, nome, versao, organizador, pessoas, regras, diagnostico, confirmado, entregas, local`. Cada entrega informa `pessoaId` e `estado` (pendente, aceito, falha ou verificar). Erros retornam `{erro}` e um código HTTP. Uma versão desatualizada exige recarregar o evento. A repetição de uma confirmação recupera o sorteio existente.
