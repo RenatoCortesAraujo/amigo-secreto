@@ -1,4 +1,6 @@
 "use client";
+import DiagnosticoEmail from "./DiagnosticoEmail";
+import { mensagensErro } from "../_lib/erros-email.mjs";
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -80,7 +82,7 @@ export default function PainelConfirmado({
     gruposMapa.set(emailKey, grupo);
   }
 
-  // Priorizar falhas e pendências no topo
+  // Priorizar falhas e pend�ncias no topo
   const gruposOrdenados = Array.from(gruposMapa.values()).sort((a, b) => {
     if (a.temPendenciaOuFalha !== b.temPendenciaOuFalha) {
       return a.temPendenciaOuFalha ? -1 : 1;
@@ -92,6 +94,9 @@ export default function PainelConfirmado({
     contagem.pendente > 0 || contagem.falha > 0 || contagem.verificar > 0;
   const todosAceitos =
     participantes.length > 0 && contagem.aceito === participantes.length;
+  const motivosFalha = [
+    ...new Set(painel.entregas.map((e) => e.erroCodigo).filter(Boolean)),
+  ];
 
   useEffect(() => {
     if (alvoCorrecao) {
@@ -111,12 +116,12 @@ export default function PainelConfirmado({
         versao: painel.versao,
       });
       onPainelAtualizado(atualizado);
-      setMensagemSucesso("Processamento de envios pendentes concluído.");
+      setMensagemSucesso("Processamento de envios pendentes conclu�do.");
     } catch (err) {
       setErro(
         err instanceof Error
           ? err.message
-          : "Não foi possível retomar os envios.",
+          : "N�o foi poss�vel retomar os envios.",
       );
     } finally {
       setProcessando(false);
@@ -166,11 +171,11 @@ export default function PainelConfirmado({
     e.preventDefault();
     const emailLimpo = novoEmail.trim();
     if (idsSelecionados.length === 0) {
-      setErro("Selecione pelo menos uma inscrição para corrigir o e-mail.");
+      setErro("Selecione pelo menos uma inscri��o para corrigir o e-mail.");
       return;
     }
     if (!emailLimpo || !emailValido(emailLimpo)) {
-      setErro("Informe um endereço de e-mail válido.");
+      setErro("Informe um endere�o de e-mail v�lido.");
       return;
     }
 
@@ -193,7 +198,7 @@ export default function PainelConfirmado({
       setErro(
         err instanceof Error
           ? err.message
-          : "Não foi possível corrigir o endereço de e-mail.",
+          : "N�o foi poss�vel corrigir o endere�o de e-mail.",
       );
     } finally {
       setProcessando(false);
@@ -254,7 +259,7 @@ export default function PainelConfirmado({
 
             <div>
               <p className="font-serif text-lg text-white sm:text-xl">
-                Sorteio confirmado · {contagem.aceito} de {participantes.length}{" "}
+                Sorteio confirmado � {contagem.aceito} de {participantes.length}{" "}
                 envios aceitos
               </p>
               <p className="text-xs text-[#FFF8EE]/80">
@@ -284,11 +289,24 @@ export default function PainelConfirmado({
         </div>
       </section>
 
-      {/* Prioridade: falhas ou pendências em destaque antes da lista */}
+      {motivosFalha.length > 0 && (
+        <div
+          role="status"
+          className="rounded-xl border border-[#8B2635]/30 bg-[#FCECEE] p-4 text-sm text-[#8B2635]"
+        >
+          {motivosFalha.map((codigo) => (
+            <p key={codigo}>
+              {mensagensErro[codigo!] ||
+                "O envio precisa ser conferido antes de retomar."}
+            </p>
+          ))}
+        </div>
+      )}
+      {/* Prioridade: falhas ou pend�ncias em destaque antes da lista */}
       {haPendenciasOuFalhas && (
         <section
           role="region"
-          aria-label="Envios que exigem atenção"
+          aria-label="Envios que exigem aten��o"
           className="flex flex-col justify-between gap-4 rounded-2xl border border-[#8B2635]/30 border-l-4 border-l-[#8B2635] bg-[#FCECEE] p-5 sm:flex-row sm:items-center"
         >
           <div>
@@ -303,9 +321,10 @@ export default function PainelConfirmado({
               {contagem.pendente > 0 && `${contagem.pendente} pendente(s). `}
               {contagem.verificar > 0 &&
                 `${contagem.verificar} para verificar antes de reenviar. `}
-              Você pode retomar os envios pendentes ou corrigir um endereço de
+              Voc� pode retomar os envios pendentes ou corrigir um endere�o de
               e-mail abaixo preservando os mesmos pares.
             </p>
+            <DiagnosticoEmail />
           </div>
 
           <button
@@ -337,7 +356,7 @@ export default function PainelConfirmado({
         </div>
       )}
 
-      {/* Lista agrupada por endereço de entrega */}
+      {/* Lista agrupada por endere�o de entrega */}
       <section aria-labelledby="titulo-entregas">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -348,8 +367,8 @@ export default function PainelConfirmado({
               Entregas
             </h2>
             <p className="text-xs text-[#525B55]">
-              Endereços compartilhados podem ser expandidos para conferir cada
-              inscrição individualmente.
+              Endere�os compartilhados podem ser expandidos para conferir cada
+              inscri��o individualmente.
             </p>
           </div>
 
@@ -466,7 +485,7 @@ export default function PainelConfirmado({
                         </span>
                       </div>
                       <p className="mt-0.5 text-xs text-[#525B55]">
-                        Caixa compartilhada ({grupo.itens.length} inscrições):{" "}
+                        Caixa compartilhada ({grupo.itens.length} inscri��es):{" "}
                         {grupo.itens.map((i) => i.pessoa.nome).join(", ")}
                       </p>
                     </div>
@@ -485,8 +504,8 @@ export default function PainelConfirmado({
                       className="min-h-[36px] cursor-pointer rounded-xl border border-[#173F35]/30 bg-[#EBF5EE] px-3.5 py-1.5 text-xs font-semibold text-[#173F35] transition hover:bg-[#dceee2]"
                     >
                       {expandido
-                        ? "Ocultar inscrições"
-                        : `Ver inscrições (${grupo.itens.length})`}
+                        ? "Ocultar inscri��es"
+                        : `Ver inscri��es (${grupo.itens.length})`}
                     </button>
                     <button
                       type="button"
@@ -548,7 +567,7 @@ export default function PainelConfirmado({
         </ul>
       </section>
 
-      {/* Diálogo para corrigir e-mail */}
+      {/* Di�logo para corrigir e-mail */}
       {alvoCorrecao &&
         createPortal(
           <div
@@ -569,18 +588,18 @@ export default function PainelConfirmado({
                 id="titulo-corrigir-email"
                 className="font-serif text-2xl text-[#8B2635]"
               >
-                Corrigir endereço de e-mail
+                Corrigir endere�o de e-mail
               </h3>
               <p className="mt-1 text-sm text-[#525B55]">
-                O par sorteado será preservado. O link anterior das inscrições
-                selecionadas será revogado e um novo envio será emitido.
+                O par sorteado ser� preservado. O link anterior das inscri��es
+                selecionadas ser� revogado e um novo envio ser� emitido.
               </p>
 
               <form onSubmit={handleCorrigirEmail} className="mt-4 space-y-4">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-[#1E2420]">
-                      Inscrições com o e-mail {alvoCorrecao.email}:
+                      Inscri��es com o e-mail {alvoCorrecao.email}:
                     </span>
                     {inscricoesMesmoEmail.length > 1 && (
                       <button
@@ -620,7 +639,7 @@ export default function PainelConfirmado({
                     htmlFor="corrigir-novo-email"
                     className="block text-sm font-semibold text-[#1E2420]"
                   >
-                    Novo endereço de e-mail
+                    Novo endere�o de e-mail
                   </label>
                   <input
                     ref={inputNovoEmailRef}

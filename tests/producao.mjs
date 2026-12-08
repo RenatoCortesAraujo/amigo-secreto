@@ -34,8 +34,12 @@ try {
     (await fetch(base + "/api/familia", { headers: cookie })).status,
     401,
   );
+  assert.equal(
+    (await fetch(base + "/api/email-diagnostico", { headers: cookie })).status,
+    401,
+  );
   console.log(
-    "Build de produção: login de teste e caixa indisponíveis; evento exige sessão.",
+    "Build de produ��o: login de teste e caixa indispon�veis; evento exige sess�o.",
   );
 } finally {
   server.kill();

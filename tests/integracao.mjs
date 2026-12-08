@@ -42,7 +42,7 @@ try {
   let p = await ok(
     await api("familia", {
       acao: "criar",
-      nome: "Família fictícia " + randomUUID().slice(0, 6),
+      nome: "Fam�lia fict�cia " + randomUUID().slice(0, 6),
     }),
   );
   evento = p.id;
@@ -53,11 +53,11 @@ try {
   assert.equal(p.diagnostico.quemPresenteia.length, 3);
   assert.equal(p.diagnostico.quemPodeReceber.length, 2);
   assert.equal((await agir("confirmar")).status, 409);
-  pessoas.push(pessoa("Fábio"));
+  pessoas.push(pessoa("F�bio"));
   p = await ok(await agir("editar", { pessoas, regras: [] }));
   assert.equal(p.diagnostico.estado, "possivel");
   assert.equal((await api("familia?id=" + evento, null, "rui")).status, 404);
-  // Restrição exclusiva dos dados desta família para provocar rollback entre inserções.
+  // Restri��o exclusiva dos dados desta fam�lia para provocar rollback entre inser��es.
   const constraint = "teste_" + evento.replaceAll("-", "");
   await db.query(
     "alter table entrega add constraint " +
@@ -105,6 +105,14 @@ try {
   assert.equal(new Set(antes.map((x) => x.doador)).size, 6);
   assert.equal(new Set(antes.map((x) => x.recebedor)).size, 6);
   assert.equal(antes.filter((x) => x.estado === "falha").length, 3);
+  const diagnosticoEmail = await ok(await api("email-diagnostico"));
+  assert.equal(diagnosticoEmail.envelopes.ENVELOPE_OK, 3);
+  assert.ok(!JSON.stringify(diagnosticoEmail).includes(mae.email));
+  assert.ok(!JSON.stringify(diagnosticoEmail).includes("/revelar"));
+  assert.deepEqual(await situacao(), antes);
+  const diagnosticoRui = await ok(await api("email-diagnostico", null, "rui"));
+  assert.equal(diagnosticoRui.pendentes, 0);
+  assert.equal((await api("email-diagnostico", null, "visitante")).status, 401);
   await ok(await agir("retomar"));
   const depois = await situacao();
   assert.deepEqual(
@@ -175,11 +183,11 @@ try {
     404,
   );
   console.log(
-    "PostgreSQL: 1 sorteio, 6 doadores, 6 destinatários, 6 entregas iniciais. Rollback, concorrência, retomada, autorização e revogação verificados.",
+    "PostgreSQL: 1 sorteio, 6 doadores, 6 destinat�rios, 6 entregas iniciais. Rollback, concorr�ncia, retomada, autoriza��o e revoga��o verificados.",
   );
   const trio = pessoas.slice(3);
   p = await ok(
-    await api("familia", { acao: "criar", nome: "Preferências fictícias" }),
+    await api("familia", { acao: "criar", nome: "Prefer�ncias fict�cias" }),
   );
   evento = p.id;
   const [a, b] = trio;
@@ -197,7 +205,7 @@ try {
   p = await ok(await agir("editar", dados));
   assert.equal((await agir("confirmar", { versao, aceite: true })).status, 409);
   await ok(await agir("confirmar", { aceite: true }));
-  console.log("Aceite obrigatório e versão desatualizada verificados.");
+  console.log("Aceite obrigat�rio e vers�o desatualizada verificados.");
   const repetido = "Encontro " + randomUUID().slice(0, 8);
   const vazio = await ok(
     await api("familia", { acao: "criar", nome: repetido }),
@@ -205,7 +213,7 @@ try {
   p = await ok(await api("familia", { acao: "criar", nome: repetido }));
   evento = p.id;
   const irene = pessoa("Irene"),
-    iris = pessoa("Íris", "");
+    iris = pessoa("�ris", "");
   p = await ok(await agir("editar", { pessoas: [irene, iris], regras: [] }));
   assert.equal(p.diagnostico.estado, "possivel");
   assert.equal((await agir("confirmar")).status, 409);
@@ -232,7 +240,7 @@ try {
       Date.parse(homonimos[1].atualizadoEm),
   );
   console.log(
-    "Envelope fechado, eventos homônimos, contato pendente e contato escolhido sem parentesco verificados.",
+    "Envelope fechado, eventos hom�nimos, contato pendente e contato escolhido sem parentesco verificados.",
   );
   const guardia = pessoa("Lia", "lia@example.test", { participa: false });
   const filhas = ["Iara", "Vera"].map((nome) =>
@@ -242,7 +250,7 @@ try {
     }),
   );
   p = await ok(
-    await api("familia", { acao: "criar", nome: "Responsável de contato" }),
+    await api("familia", { acao: "criar", nome: "Respons�vel de contato" }),
   );
   evento = p.id;
   p = await ok(
@@ -292,7 +300,7 @@ try {
   assert.equal(caixaDez.mensagens.length, 10);
   assert.equal(new Set(caixaDez.mensagens.map((m) => m.email)).size, 7);
   console.log(
-    "Dez inscrições em sete endereços e responsável não participante verificados.",
+    "Dez inscri��es em sete endere�os e respons�vel n�o participante verificados.",
   );
 } finally {
   await db.end();
