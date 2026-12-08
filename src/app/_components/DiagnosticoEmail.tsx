@@ -11,7 +11,7 @@ export default function DiagnosticoEmail() {
       const response = await fetch("/api/email-diagnostico");
       const dados = await response.json();
       if (!response.ok)
-        throw Error(dados.erro || "N�o foi poss�vel verificar.");
+        throw Error(dados.erro || "Não foi possível verificar.");
       const codigos = [
         ...dados.configuracao,
         ...Object.keys(dados.envelopes).filter((c) => c !== "ENVELOPE_OK"),
@@ -25,11 +25,11 @@ export default function DiagnosticoEmail() {
                   "Verifique os registros do servidor.",
               )
               .join(" ")
-          : `Configura��o conferida. ${dados.envelopes.ENVELOPE_OK || 0} envelope(s) pendente(s) podem ser abertos. O envio pelo servi�o ainda precisa ser testado.`,
+          : `Configuração conferida. ${dados.envelopes.ENVELOPE_OK || 0} envelope(s) pendente(s) podem ser abertos. O envio pelo serviço ainda precisa ser testado.`,
       );
     } catch (erro) {
       setAviso(
-        erro instanceof Error ? erro.message : "N�o foi poss�vel verificar.",
+        erro instanceof Error ? erro.message : "Não foi possível verificar.",
       );
     } finally {
       setVerificando(false);
@@ -43,7 +43,7 @@ export default function DiagnosticoEmail() {
         onClick={verificar}
         className="cursor-pointer underline disabled:opacity-60"
       >
-        {verificando ? "Verificando�" : "Verificar sem enviar e-mails"}
+        {verificando ? "Verificando…" : "Verificar sem enviar e-mails"}
       </button>
       {aviso && (
         <p role="status" className="mt-2">

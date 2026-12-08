@@ -6,7 +6,7 @@ import {
   falhaSegura,
 } from "../../../server/emailjs";
 
-// Somente leitura: n�o consulta o EmailJS nem altera sorteios, links ou entregas.
+// Somente leitura: não consulta o EmailJS nem altera sorteios, links ou entregas.
 export async function GET() {
   try {
     const owner = await organizador();

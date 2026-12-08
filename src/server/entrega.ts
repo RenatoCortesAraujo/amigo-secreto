@@ -57,7 +57,7 @@ export async function pendente(
 export async function enviar(evento: string) {
   configurar();
   const reserva = randomBytes(16).toString("hex");
-  // Lease persistido evita prender conex�es � espera de locks de sess�o.
+  // Lease persistido evita prender conexões à espera de locks de sessão.
   const lease = await pool.query(
     "update transporte_email set reserva=$1,ate=now()+interval '90 seconds' where id=1 and (ate is null or ate<now()) returning id",
     [reserva],
@@ -88,7 +88,7 @@ export async function enviar(evento: string) {
             [e.id, mensagem.assunto, e.email, mensagem.link],
           );
         } else {
-          // A pr�xima janela persiste entre invoca��es e eventos diferentes.
+          // A próxima janela persiste entre invocações e eventos diferentes.
           const janela = await pool.query(
             "select greatest(0,extract(epoch from (proximo-now()))*1000)::int as ms from transporte_email where id=1 and reserva=$1 and ate>now()",
             [reserva],

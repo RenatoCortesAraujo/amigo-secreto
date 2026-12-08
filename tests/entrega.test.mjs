@@ -80,7 +80,7 @@ test.beforeEach((t) => {
   });
   t.mock.method(console, "error", () => {});
 });
-test("envelope inv�lido n�o chega ao provedor e registra diagn�stico seguro", async () => {
+test("envelope inválido não chega ao provedor e registra diagnóstico seguro", async () => {
   entrega.conteudo = "corrompido";
   await enviar("evento-ficticio");
   assert.equal(fetch.mock.calls.length, 0);
@@ -92,7 +92,7 @@ test("envelope inv�lido n�o chega ao provedor e registra diagn�stico segur
   ]);
   assert.ok(chamadas.some((c) => c.sql.includes("reserva=null where id=1")));
 });
-test("resposta incerta conserva conte�do e solicita confer�ncia, sem repetir a API", async () => {
+test("resposta incerta conserva conteúdo e solicita conferência, sem repetir a API", async () => {
   await enviar("evento-ficticio");
   assert.equal(fetch.mock.calls.length, 1);
   const falha = chamadas.find((c) => c.sql.includes("estado=$3"));
@@ -103,7 +103,7 @@ test("resposta incerta conserva conte�do e solicita confer�ncia, sem repetir
   ]);
   assert.ok(!chamadas.some((c) => c.sql.includes("estado='aceito'")));
 });
-test("somente aceita��o confirmada descarta o conte�do criptografado", async (t) => {
+test("somente aceitação confirmada descarta o conteúdo criptografado", async (t) => {
   t.mock.method(globalThis, "fetch", async () => new Response("OK"));
   await enviar("evento-ficticio");
   assert.equal(fetch.mock.calls.length, 1);

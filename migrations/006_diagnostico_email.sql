@@ -1,7 +1,7 @@
 alter table entrega add column if not exists erro_codigo text;
 alter table entrega add column if not exists erro_etapa text;
 
--- Lease persistido: funciona tamb�m com conex�es transacionais (Neon/PgBouncer).
+-- Lease persistido: funciona também com conexões transacionais (Neon/PgBouncer).
 create table if not exists transporte_email (
   id integer primary key check (id = 1),
   reserva uuid,

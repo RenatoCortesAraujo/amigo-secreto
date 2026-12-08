@@ -19,7 +19,7 @@ const env = {
   BETTER_AUTH_URL: "https://amigo.example.test",
 };
 const convite = {
-  assunto: "Amigo secreto de Pessoa Fict�cia",
+  assunto: "Amigo secreto de Pessoa Fictícia",
   link: env.BETTER_AUTH_URL + "/revelar#" + "x".repeat(43),
 };
 function proteger() {
@@ -37,7 +37,7 @@ test.beforeEach((t) =>
   }),
 );
 
-test("configura��o incompleta e preview s�o bloqueados antes da rede", async () => {
+test("configuração incompleta e preview são bloqueados antes da rede", async () => {
   for (const flags of [
     { EMAILJS_PRIVATE_KEY: "" },
     { EMAILJS_SERVICE_ID: '"service_copiado"' },
@@ -65,7 +65,7 @@ test("criptografia preserva o envelope e identifica chave trocada sem revelar o 
       e.codigo === "ENVELOPE_CRIPTOGRAFIA" && !e.message.includes(convite.link),
   );
 });
-test("payload usa os quatro par�metros do template natalino e um destinat�rio", async (t) => {
+test("payload usa os quatro parâmetros do template natalino e um destinatário", async (t) => {
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(url, "https://api.emailjs.com/api/v1.0/email/send");
     assert.ok(options.signal instanceof AbortSignal);
@@ -74,7 +74,7 @@ test("payload usa os quatro par�metros do template natalino e um destinat�ri
     assert.deepEqual(body.template_params, {
       to_email: "teste@example.test",
       assunto: convite.assunto,
-      nome: "Pessoa Fict�cia",
+      nome: "Pessoa Fictícia",
       link: convite.link,
     });
     assert.equal(body.service_id, env.EMAILJS_SERVICE_ID);
@@ -108,7 +108,7 @@ test("classifica recusas sem propagar texto privado do provedor", async (t) => {
     );
   }
 });
-test("timeout, falha de rede e erro 500 exigem verifica��o sem reenvio autom�tico", async (t) => {
+test("timeout, falha de rede e erro 500 exigem verificação sem reenvio automático", async (t) => {
   for (const executar of [
     async () => {
       throw new Error("timeout");
@@ -123,7 +123,7 @@ test("timeout, falha de rede e erro 500 exigem verifica��o sem reenvio autom
     assert.equal(fetch.mock.calls.length, 1);
   }
 });
-test("link de outra instala��o � rejeitado; teste sint�tico n�o cont�m token real", async (t) => {
+test("link de outra instalação é rejeitado; teste sintético não contém token real", async (t) => {
   await assert.rejects(
     enviarEmailJS(
       {
