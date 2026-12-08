@@ -39,7 +39,7 @@ try {
     401,
   );
   console.log(
-    "Build de produ��o: login de teste e caixa indispon�veis; evento exige sess�o.",
+    "Build de produção: login de teste e caixa indisponíveis; evento exige sessão.",
   );
 } finally {
   server.kill();

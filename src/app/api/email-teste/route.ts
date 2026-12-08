@@ -10,10 +10,10 @@ import {
 export async function POST(req: Request) {
   const base = process.env.BETTER_AUTH_URL;
   if (!base || req.headers.get("origin") !== new URL(base).origin)
-    return resposta({ erro: "Origem n�o autorizada." }, 403);
+    return resposta({ erro: "Origem não autorizada." }, 403);
   const email = await destinatarioAutorizado();
   if (!email)
-    return resposta({ erro: "Teste indispon�vel para este perfil." }, 403);
+    return resposta({ erro: "Teste indisponível para este perfil." }, 403);
   const reserva = randomBytes(16).toString("hex");
   const lease = await pool.query(
     "update transporte_email set reserva=$1,ate=now()+interval '30 seconds' where id=1 and (ate is null or ate<now()) and proximo<=now() returning id",
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   );
   if (!lease.rowCount)
     return resposta(
-      { erro: "H� outro envio em andamento. Aguarde antes de testar." },
+      { erro: "Há outro envio em andamento. Aguarde antes de testar." },
       429,
     );
   try {

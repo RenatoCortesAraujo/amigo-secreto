@@ -13,10 +13,10 @@ export default function TesteEmail() {
       setAviso(
         resposta.ok && dados.id
           ? "O EmailJS aceitou seu e-mail de teste."
-          : dados.erro || "Envio n�o confirmado.",
+          : dados.erro || "Envio não confirmado.",
       );
     } catch {
-      setAviso("Envio n�o confirmado. Confira o hist�rico do EmailJS.");
+      setAviso("Envio não confirmado. Confira o histórico do EmailJS.");
     } finally {
       setEnviando(false);
     }
@@ -29,7 +29,7 @@ export default function TesteEmail() {
         onClick={enviar}
         className="rounded-lg bg-[#173f35] px-4 py-3 text-white disabled:opacity-60"
       >
-        {enviando ? "Enviando�" : "Enviar e-mail de teste para mim"}
+        {enviando ? "Enviando…" : "Enviar e-mail de teste para mim"}
       </button>
       <p role="status" className="mt-2 text-sm">
         {aviso}

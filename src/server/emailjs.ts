@@ -131,7 +131,7 @@ export async function enviarEmailJS(
     throw new FalhaEmail("RESPOSTA_INCERTA", "provedor", true);
   }
   if (response.ok) return;
-  // Classificar em mem�ria e descartar o texto, que pode incluir dados privados.
+  // Classificar em memória e descartar o texto, que pode incluir dados privados.
   let detalhe = "";
   try {
     detalhe = (await response.text()).slice(0, 4096).toLowerCase();
