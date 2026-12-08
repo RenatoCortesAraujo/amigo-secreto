@@ -50,14 +50,14 @@ export async function operar(dono: string, b: Partial<Pedido>) {
       id = randomUUID();
       await tx.insert(eventos).values({ id, dono, nome: b.nome.trim() });
     }
-    exigir(id && uuid(id), "Evento indisponível.", 404);
+    exigir(id && uuid(id), "Evento indispon�vel.", 404);
     const v = (
       await c.query("select * from evento where id=$1 and dono=$2 for update", [
         id,
         dono,
       ])
     ).rows[0];
-    exigir(v, "Evento indisponível.", 404);
+    exigir(v, "Evento indispon�vel.", 404);
     let sorteio = (
       await c.query("select id from sorteio where evento=$1", [id])
     ).rows[0]?.id;
@@ -72,7 +72,7 @@ export async function operar(dono: string, b: Partial<Pedido>) {
         409,
       );
     if (b.acao === "editar") {
-      exigir(!sorteio, "Sorteio já confirmado.", 409);
+      exigir(!sorteio, "Sorteio j� confirmado.", 409);
       exigir(
         Array.isArray(b.pessoas) && Array.isArray(b.regras),
         "Revise o cadastro.",
@@ -85,7 +85,7 @@ export async function operar(dono: string, b: Partial<Pedido>) {
             p.nome?.trim() &&
             (p.email === "" || endereco(p.email)) &&
             typeof p.participa === "boolean",
-          "Revise nome, e-mail e participação.",
+          "Revise nome, e-mail e participa��o.",
         );
         if (p.responsavelId || p.crianca || p.semEmailProprio)
           exigir(
@@ -93,7 +93,7 @@ export async function operar(dono: string, b: Partial<Pedido>) {
               (a) =>
                 a.id === p.responsavelId && !a.responsavelId && a.id !== p.id,
             ),
-            "Selecione um responsável válido.",
+            "Selecione um respons�vel v�lido.",
           );
       }
       validarSorteio({
@@ -142,7 +142,7 @@ export async function operar(dono: string, b: Partial<Pedido>) {
     if (b.acao === "confirmar" && !sorteio) {
       exigir(
         participantes.every((p) => endereco(p.email)),
-        "Complete os endereços de entrega antes de confirmar.",
+        "Complete os endere�os de entrega antes de confirmar.",
         409,
       );
       exigir(
@@ -152,7 +152,7 @@ export async function operar(dono: string, b: Partial<Pedido>) {
       );
       exigir(
         diagnostico.estado === "possivel" || b.aceite === true,
-        "Aceite as preferências desta versão.",
+        "Aceite as prefer�ncias desta vers�o.",
         409,
       );
       const minimo = diagnostico.minimoDeParesIndesejados;
@@ -182,14 +182,14 @@ export async function operar(dono: string, b: Partial<Pedido>) {
     if (b.acao === "corrigir") {
       exigir(
         sorteio && endereco(b.email!) && Array.isArray(b.ids) && b.ids.length,
-        "Selecione as inscrições e informe o novo endereço.",
+        "Selecione as inscri��es e informe o novo endere�o.",
       );
       const afetados = b.ids.map((i) => participantes.find((p) => p.id === i));
       exigir(
         afetados.every(Boolean) &&
           new Set(afetados.map((p) => p?.email)).size === 1 &&
           new Set(b.ids).size === b.ids.length,
-        "Selecione inscrições do mesmo endereço.",
+        "Selecione inscri��es do mesmo endere�o.",
       );
       for (const pessoa of afetados) {
         const p = pessoa!;
@@ -209,7 +209,7 @@ export async function operar(dono: string, b: Partial<Pedido>) {
     }
     const entregas = (
       await c.query(
-        'select doador as "pessoaId",estado from entrega where sorteio=$1 and not revogada',
+        'select doador as "pessoaId",estado,erro_codigo as "erroCodigo" from entrega where sorteio=$1 and not revogada',
         [sorteio],
       )
     ).rows;

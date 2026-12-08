@@ -48,6 +48,7 @@ export type EstadoEntrega = "pendente" | "aceito" | "falha" | "verificar";
 export interface Entrega {
   pessoaId: string;
   estado: EstadoEntrega;
+  erroCodigo?: string | null;
 }
 
 export interface Painel {

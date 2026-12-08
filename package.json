@@ -7,7 +7,7 @@
     "build": "node scripts/build.mjs",
     "migrate": "node --env-file=.env.local scripts/migrate.mjs",
     "database": "node scripts/postgres.mjs",
-    "test": "node --experimental-strip-types --test tests/domain.test.mjs tests/revisao.test.mjs",
+    "test": "node --experimental-strip-types --test tests/domain.test.mjs tests/revisao.test.mjs tests/emailjs.test.mjs tests/entrega.test.mjs",
     "test:integration": "node --env-file=.env.local tests/integracao.mjs",
     "test:browser": "node --env-file=.env.local tests/navegador.mjs",
     "setup": "node scripts/configurar.mjs",

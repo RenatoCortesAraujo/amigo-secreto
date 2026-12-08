@@ -1,21 +1,28 @@
-import {
-  createHash,
-  randomBytes,
-  createCipheriv,
-  createDecipheriv,
-} from "node:crypto";
+import { createHash, randomBytes, createCipheriv } from "node:crypto";
 import type { PoolClient } from "pg";
-import { pool, local } from "./base";
+import { pool, local, Falha } from "./base";
+import {
+  abrirConvite,
+  chaveEntrega,
+  configurarEmailJS,
+  enviarEmailJS,
+  falhaSegura,
+  mensagensErro,
+} from "./emailjs";
 
 export const digest = (s: string) =>
   createHash("sha256").update(s).digest("hex");
+const esperar = (ms: number) =>
+  new Promise((resolve) => setTimeout(resolve, ms));
 
-function chave() {
-  return Buffer.from(process.env.DELIVERY_KEY!, "hex");
-}
-
-function esperar(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function configurar() {
+  try {
+    chaveEntrega();
+    if (!local) configurarEmailJS();
+  } catch (erro) {
+    const falha = falhaSegura(erro);
+    throw new Falha(mensagensErro[falha.codigo], 503);
+  }
 }
 
 export async function pendente(
@@ -26,9 +33,10 @@ export async function pendente(
   nome: string,
   inicial: boolean,
 ) {
+  configurar();
   const token = randomBytes(32).toString("base64url");
   const iv = randomBytes(12),
-    cipher = createCipheriv("aes-256-gcm", chave(), iv);
+    cipher = createCipheriv("aes-256-gcm", chaveEntrega(), iv);
   const mensagem = {
     assunto: "Amigo secreto de " + nome,
     link: new URL("/revelar#" + token, process.env.BETTER_AUTH_URL).href,
@@ -47,42 +55,32 @@ export async function pendente(
 }
 
 export async function enviar(evento: string) {
-  // Um lock global serializa chamadas simultâneas e respeita 1 envio por segundo.
-  const lock = await pool.connect();
-  let bloqueado = false;
+  configurar();
+  const reserva = randomBytes(16).toString("hex");
+  // Lease persistido evita prender conex�es � espera de locks de sess�o.
+  const lease = await pool.query(
+    "update transporte_email set reserva=$1,ate=now()+interval '90 seconds' where id=1 and (ate is null or ate<now()) returning id",
+    [reserva],
+  );
+  if (!lease.rowCount) return;
+  const limite = Date.now() + 42_000;
+  let alterou = false;
   try {
-    await lock.query("select pg_advisory_lock(627255)");
-    bloqueado = true;
-
-    const reserva = randomBytes(16).toString("hex");
     const incertas = await pool.query(
-      `update entrega e set estado='verificar' from sorteio s where s.id=e.sorteio and s.evento=$1 and estado <> 'verificar' and not revogada and conteudo is not null and primeira < now()-interval '23 hours' and (ate is null or ate<now())`,
+      `update entrega e set estado='verificar',ate=null from sorteio s where s.id=e.sorteio and s.evento=$1 and estado <> 'verificar' and not revogada and conteudo is not null and (ate is null or ate<now()) and (erro_etapa='provedor_em_andamento' or primeira < now()-interval '23 hours')`,
       [evento],
     );
+    alterou = !!incertas.rowCount;
     const { rows } = await pool.query(
-      `update entrega set reserva=$2,ate=now()+interval '3 minutes',primeira=coalesce(primeira,now()) where id in
- (select e.id from entrega e join sorteio s on s.id=e.sorteio where s.evento=$1 and not revogada and estado in ('pendente','falha') and (ate is null or ate<now()) order by e.id limit 12 for update of e skip locked) returning *`,
+      `update entrega set reserva=$2,ate=now()+interval '3 minutes' where id in
+      (select e.id from entrega e join sorteio s on s.id=e.sorteio where s.evento=$1 and not revogada and estado in ('pendente','falha') and (ate is null or ate<now()) order by e.id limit 12 for update of e skip locked) returning *`,
       [evento, reserva],
     );
-
-    for (let i = 0; i < rows.length; i++) {
-      const e = rows[i];
+    for (const e of rows) {
+      if (Date.now() > limite - 10_000) break;
+      let aceito = false;
       try {
-        if (i > 0) await esperar(1100);
-        const bytes = Buffer.from(e.conteudo, "base64");
-        const cipher = createDecipheriv(
-          "aes-256-gcm",
-          chave(),
-          bytes.subarray(0, 12),
-        );
-        cipher.setAuthTag(bytes.subarray(12, 28));
-        const mensagem = JSON.parse(
-          Buffer.concat([
-            cipher.update(bytes.subarray(28)),
-            cipher.final(),
-          ]).toString(),
-        );
-        let ref = e.id;
+        const mensagem = abrirConvite(e.conteudo);
         if (local) {
           if (process.env.LOCAL_MAIL_FAIL === "true") throw Error();
           await pool.query(
@@ -90,65 +88,66 @@ export async function enviar(evento: string) {
             [e.id, mensagem.assunto, e.email, mensagem.link],
           );
         } else {
-          if (process.env.VERCEL_ENV === "preview")
-            throw Error("Preview sem envio externo.");
-          const emailjs = {
-            serviceId: process.env.EMAILJS_SERVICE_ID?.trim(),
-            templateId: process.env.EMAILJS_TEMPLATE_ID?.trim(),
-            publicKey: process.env.EMAILJS_PUBLIC_KEY?.trim(),
-            privateKey: process.env.EMAILJS_PRIVATE_KEY?.trim(),
-          };
-          if (
-            !emailjs.serviceId ||
-            !emailjs.templateId ||
-            !emailjs.publicKey ||
-            !emailjs.privateKey
-          )
-            throw Error("Configure as variáveis do EmailJS.");
-          const response = await fetch(
-            "https://api.emailjs.com/api/v1.0/email/send",
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                service_id: emailjs.serviceId,
-                template_id: emailjs.templateId,
-                user_id: emailjs.publicKey,
-                accessToken: emailjs.privateKey,
-                template_params: {
-                  to_email: e.email,
-                  assunto: mensagem.assunto,
-                  nome: mensagem.assunto.replace(/^Amigo secreto de /, ""),
-                  link: mensagem.link,
-                },
-              }),
-            },
+          // A pr�xima janela persiste entre invoca��es e eventos diferentes.
+          const janela = await pool.query(
+            "select greatest(0,extract(epoch from (proximo-now()))*1000)::int as ms from transporte_email where id=1 and reserva=$1 and ate>now()",
+            [reserva],
           );
-          if (!response.ok) throw Error("EmailJS recusou o envio.");
-          ref = e.id;
+          if (!janela.rows.length) break;
+          await esperar(janela.rows[0].ms);
+          await pool.query(
+            "update entrega set primeira=coalesce(primeira,now()),erro_codigo=null,erro_etapa='provedor_em_andamento' where id=$1 and reserva=$2",
+            [e.id, reserva],
+          );
+          await enviarEmailJS(mensagem, e.email);
+          aceito = true;
         }
         await pool.query(
-          "update entrega set estado='aceito',conteudo=null,provedor=$3,ate=null where id=$1 and reserva=$2",
-          [e.id, reserva, ref],
+          "update entrega set estado='aceito',conteudo=null,provedor=$3,ate=null,erro_codigo=null,erro_etapa=null where id=$1 and reserva=$2",
+          [e.id, reserva, e.id],
         );
-      } catch {
+      } catch (erro) {
+        const falha = falhaSegura(
+          erro,
+          aceito ? "persistencia" : "envelope",
+          aceito,
+        );
+        const estado = falha.incerta ? "verificar" : "falha";
         await pool.query(
-          "update entrega set estado='falha',ate=null where id=$1 and reserva=$2",
-          [e.id, reserva],
+          "update entrega set estado=$3,ate=null,erro_codigo=$4,erro_etapa=$5 where id=$1 and reserva=$2",
+          [e.id, reserva, estado, falha.codigo, falha.etapa],
         );
+        console.error(
+          JSON.stringify({
+            tipo: "falha_email",
+            evento,
+            entrega: e.id,
+            codigo: falha.codigo,
+            etapa: falha.etapa,
+            estado,
+          }),
+        );
+      } finally {
+        if (!local)
+          await pool.query(
+            "update transporte_email set proximo=now()+interval '1100 milliseconds' where id=1 and reserva=$1",
+            [reserva],
+          );
       }
+      alterou = true;
     }
-
-    if (rows.length || incertas.rowCount) {
+  } finally {
+    await pool.query(
+      "update entrega set ate=null,reserva=null where reserva=$1 and erro_etapa is distinct from 'provedor_em_andamento'",
+      [reserva],
+    );
+    await pool.query(
+      "update transporte_email set ate=null,reserva=null where id=1 and reserva=$1",
+      [reserva],
+    );
+    if (alterou)
       await pool.query("update evento set atualizado_em=now() where id=$1", [
         evento,
       ]);
-    }
-  } finally {
-    try {
-      if (bloqueado) await lock.query("select pg_advisory_unlock(627255)");
-    } finally {
-      lock.release();
-    }
   }
 }
